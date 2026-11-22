@@ -1,0 +1,72 @@
+Semana 7 | ejecuciones reales de cambios deliberados
+Rama: semana7/pruebas
+Base: 3fe0561
+Comando por cambio: python -m pytest -q --tb=short --color=no
+Comando de restauracion: git restore --worktree -- reportes/registro.py
+
+[M4 antes de agregar A11]
+Se introdujo el mismo cambio de M4 con la suite de 48 casos.
+pytest exit = 0; 48 passed in 0.38s
+El defecto paso inadvertido. Se restauro el archivo antes de agregar A11.
+
+[Base sana con A11]
+.................................................                        [100%]
+49 passed in 0.25s
+
+[M1] reportes/registro.py:139
+- f"REP-{numero:03d}"
++ f"REP-{numero % 1000:03d}"
+pytest devolvio codigo 1
+FAILED tests/test_semana7.py::test_identificador_usa_al_menos_tres_digitos[primer-de-cuatro-digitos]
+1 failed, 48 passed in 0.28s
+git restore verificado; suite de nuevo en verde:
+49 passed in 0.25s
+
+[M2] reportes/registro.py:50
+- descripcion = descripcion.strip()
++ # Falla deliberada: se omite la limpieza de descripcion.
+pytest devolvio codigo 1
+FAILED tests/test_registro.py::test_limpia_espacios_exteriores_y_conserva_espacios_internos
+FAILED tests/test_registro.py::test_descripcion_vacia_informa_el_mensaje_y_no_abre_la_base[espacios]
+FAILED tests/test_registro.py::test_error_de_descripcion_conserva_los_registros_existentes[espacios]
+FAILED tests/test_semana7.py::test_normaliza_bordes_y_conserva_texto_interno
+FAILED tests/test_semana7.py::test_validacion_rechaza_entradas_invalidas[descripcion-solo-espacios]
+5 failed, 44 passed in 0.31s
+git restore verificado; suite de nuevo en verde:
+49 passed in 0.25s
+
+[M3] reportes/registro.py:98
+- (descripcion, fecha.isoformat(), operacion)
++ (descripcion, "2026-11-22", operacion)
+pytest devolvio codigo 1
+FAILED tests/test_registro.py::test_registra_el_caso_original_y_devuelve_sus_datos
+FAILED tests/test_registro.py::test_segundo_reporte_recibe_otro_identificador_y_conserva_el_primero
+FAILED tests/test_registro.py::test_datos_siguen_en_el_archivo_despues_de_cerrar_y_reabrir
+FAILED tests/test_registro.py::test_admite_descripcion_y_operacion_de_un_caracter
+FAILED tests/test_registro.py::test_limpia_espacios_exteriores_y_conserva_espacios_internos
+FAILED tests/test_registro.py::test_apostrofos_y_texto_con_aspecto_de_sql_se_guardan_como_datos
+FAILED tests/test_semana7.py::test_identificador_usa_al_menos_tres_digitos[ultimo-de-tres-digitos]
+FAILED tests/test_semana7.py::test_identificador_usa_al_menos_tres_digitos[primer-de-cuatro-digitos]
+FAILED tests/test_semana7.py::test_alta_rechaza_defectos_simultaneos_y_conserva_el_reporte_previo
+FAILED tests/test_semana7.py::test_persistencia_agrega_filas_visibles_desde_otra_conexion[primera-fila]
+FAILED tests/test_semana7.py::test_persistencia_agrega_filas_visibles_desde_otra_conexion[dos-filas-con-el-mismo-incidente]
+FAILED tests/test_semana7.py::test_persistencia_propaga_escritura_fallida_y_permite_la_siguiente
+12 failed, 37 passed in 0.31s
+git restore verificado; suite de nuevo en verde:
+49 passed in 0.26s
+
+[M4] reportes/registro.py:134
+- descripcion, operacion = _validar_y_limpiar_datos(descripcion, fecha, operacion)
++ if fecha is None and descripcion == "":
++ fecha, descripcion = date(2026, 11, 22), "Sin descripcion"
++ descripcion, operacion = _validar_y_limpiar_datos(descripcion, fecha, operacion)
+pytest devolvio codigo 1
+FAILED tests/test_semana7.py::test_alta_rechaza_defectos_simultaneos_y_conserva_el_reporte_previo
+1 failed, 48 passed in 0.30s
+git restore verificado; suite de nuevo en verde:
+49 passed in 0.26s
+
+[Validacion final]
+pytest -v: 49 passed in 0.28s
+ruff check .: All checks passed!
+pip check: No broken requirements found.

@@ -135,20 +135,35 @@ git diff 587800f HEAD -- tests/test_registro.py
 
 El segundo comando no muestra cambios. Para la corrección de Semana 6 se conservó también el resultado previo de las nuevas regresiones: tres fallos y 22 casos en verde, antes del arreglo.
 
+### Semana 7 Suite de pruebas del proyecto
+
+La suite conserva los 25 casos anteriores y agrega 24 para HU-01. Verifica el alta, las combinaciones de validación y la conservación al reabrir SQLite. Usa datos sintéticos y archivos temporales. Para ver el resultado caso por caso:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+```
+
+Resultado local: **49 casos aprobados**. El [registro de pruebas](registro_pruebas.md) reúne reglas, tablas, ambigüedades y revisión de la IA. La [evidencia](evidencias/semana7/mutaciones.txt) muestra los cuatro fallos deliberados detectados y el retorno a verde tras cada restauración. El cuarto pasó inadvertido con la suite anterior y motivó el caso A11. La [bitácora](bitacora_ia.md#semana-7-suite-de-pruebas-con-ia) contiene los prompts y la verificación.
+
+**Entrega de Semana 7.** En Q10 se pega el enlace al repositorio actualizado. El repositorio debe incluir `tests/`, el registro y la bitácora con las entradas de esta semana.
+
 ## 6. Estructura
 
 ```text
 reportes/                 Modelo, validación y almacenamiento de HU-01
 tests/test_registro.py    Veinte casos originales de Semana 5
 tests/test_seguridad.py   Cinco casos nuevos de Semana 6
+tests/test_semana7.py     Casos de Semana 7 para el alta, validación y persistencia
+registro_pruebas.md       Tablas, revisión de IA y verificación de Semana 7
 demo.py                   Demostración local con datos de ejemplo
 pyproject.toml            Ruff con reglas E, F, B y S
 requirements-dev.txt      Herramientas y versiones transitivas fijadas
 .env.example              Ausencia de configuración secreta en este incremento
 revision_seguridad.md     Informe breve de Semana 6
-bitacora_ia.md            Registro de ambas semanas
+bitacora_ia.md            Bitácora de Semanas 5, 6 y 7
 docs/                     Decisiones, explicación y revisión de entrega
 evidencias/semana6/       Resultados reales de herramientas y revisión
+evidencias/semana7/       Resultados de los fallos deliberados
 ```
 
 ## 7. Uso de IA

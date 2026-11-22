@@ -143,3 +143,44 @@ La auditoría de herramientas detectó un riesgo que la lectura de IA no había 
 Las ramas y los diffs delimitaron qué podía modificar el agente.
 El refactor hizo visible la separación entre validar, persistir y devolver.
 La próxima revisión debe renovar la auditoría y confirmar HU-05 antes de ampliar el alcance.
+
+
+## Semana 7 Suite de pruebas con IA
+
+Fecha de las entradas: 2026-11-22. Herramienta: Codex y agentes auxiliares. Base: entrega de Semana 6 (`3fe0561`).
+
+### S7-P01
+
+**Diseño de casos**
+
+- **Prompt, extracto literal.** «Desde HU-01 y README/ADR-001, lista particiones válidas/inválidas y límites legítimos para alta, validación y conservación; sugiere tabla de decisión y casos candidatos que podríamos descartar por redundancia o falta de regla».
+- **Respuesta de la IA.** Propuso cubrir alta, validación y almacenamiento. Identificó 0/1 caracteres limpios, 0/1 y 1/2 filas, cinco reglas de decisión para tipos y contenido, y casos para revisar, como fechas futuras, un supuesto máximo de 500 caracteres y la simulación de un error de escritura.
+- **Decisión y razón.** Se conservaron las tres responsabilidades de HU-01 y la tabla de decisión. Se trazó la conservación a HU-01 y las reglas técnicas a README y ADR-001. Se descartó exigir un máximo de caracteres o un catálogo de operaciones. Se agregó el caso de 501 caracteres como aceptación. Quedó abierta la prioridad entre errores simultáneos.
+- **Verificación.** Se cruzaron las reglas con los escenarios de Semana 3 y el contrato ya publicado. Cada tabla enlaza los casos de prueba. La lista detallada de decisiones está en el [registro](registro_pruebas.md).
+
+### S7-P02
+
+**Generación y revisión de pytest**
+
+- **Prompt, extracto literal.** «Tabla revisada: A registrar_reporte, con base previa en secuencias 998/999, devuelve REP-999/REP-1000 y datos exactos […]. B _validar_y_limpiar_datos: limpia bordes preservando espacios internos con texto sintético/fecha bisiesta […]. C _guardar_en_sqlite: primera inserción confirma y se lee con conexión distinta, repetir datos añade segunda fila y clave, propagación de errores de apertura y escritura sin pérdida». Se solicitó `parametrize` comentado por caso, `pytest.raises` con tipo y esperados fijos.
+- **Respuesta de la IA.** Entregó propuestas para las tres funciones con casos positivos y negativos. En alta propuso los identificadores literales y `numero_previo + 1` para la clave consultada. En validación propuso comprobar además dos combinaciones fijando prioridad entre tipos inválidos y texto ausente. En persistencia propuso consultas independientes, un fallo de apertura y un fallo de escritura con una restricción local.
+- **Decisión y razón.** Se fijó cada clave esperada de alta como literal y se reforzó la comparación de filas. La revisión final dejó solo la clase de TypeError para los tipos inválidos, porque el contrato no fija esos mensajes. Se descartaron los dos casos que imponían prioridad entre errores simultáneos, un caso redundante con ambos campos de espacios y aserciones débiles como mirar solo el tipo de `Reporte` o la existencia del archivo. Se agregó una escritura válida después de la rechazada y se añadieron tres fallos de archivo o ruta durante la revisión de cobertura.
+- **Verificación de la primera versión.** `pytest -v` ejecutó 48 casos con éxito, 23 de esta semana. El historial de Semana 6 se conservó, incluidos sus 25 casos. M1, M2 y M3 causaron 1, 5 y 11 fallos respectivamente. Después de cada `git restore`, volvieron a pasar las 48 pruebas. Se conservaron las [salidas](evidencias/semana7/mutaciones.txt).
+
+### S7-P03
+
+**Generación de datos sintéticos**
+
+- **Prompt, extracto literal.** «propón un conjunto pequeño de reportes sintéticos para pytest con contexto de operaciones digitales de un negocio pequeño de Neiva, sin personas/contactos, incluya ñ, tilde, apóstrofo, espacios interiores/exteriores, fecha bisiesta, texto vacío y 1 carácter. Da datos escritos y sus salidas literales coherentes con strip, evitando inventar restricciones».
+- **Respuesta de la IA.** Sugirió un pedido para recogida en Neiva, «El botón 'Añadir' no responde», «Falla  al cargar pedidos» rodeado de espacios y tabulación, una fecha bisiesta, un texto de un carácter y casos vacío o de solo espacios.
+- **Decisión y razón.** Se combinaron las características en el fixture `incidente_neiva` para probar normalización y persistencia con el mismo contexto. Se conservaron los valores vacío, solo espacios y un carácter en las filas parametrizadas. Todos los textos, operaciones y fechas son sintéticos.
+- **Verificación.** V01 verifica la cadena exacta limpiada, P01 y P02 comprueban las filas al reabrir el archivo, y V02, V04 y V05 verifican el borde entre 0 y 1 carácter limpio. Los resultados se cotejaron con el contrato; el fixture no contiene contactos ni nombres de personas.
+
+### S7-P04
+
+**Revisión de cobertura con la rúbrica**
+
+- **Prompt, extracto literal.** «Compárala con lo que hiciste de la semana 7 y ajusta lo que falte». Se contrastaron el enunciado de Q10, la rúbrica del PDF y el registro preparado.
+- **Respuesta de la IA.** Identificó que D6 describía los defectos simultáneos sin una prueba que comprobara el estado del archivo. Propuso comprobar el rechazo de una entrada con fecha nula y descripción vacía y la conservación exacta del reporte anterior.
+- **Decisión y razón.** Se agregó A11. Se conservaron la regla de rechazo y los dos tipos de excepción previstos en el contrato. La prueba acepta cualquiera de esas clases exactas porque el contrato deja abierta la precedencia entre los defectos concurrentes. El registro ahora documenta las tres preguntas de la rúbrica por caso.
+- **Verificación.** Se introdujo M4 antes de agregar A11. Las 48 pruebas anteriores pasaron y el defecto quedó expuesto como hueco de cobertura. Se restauró el código, se agregó A11 y se aplicó M4 de nuevo. A11 falló porque el código aceptó un alta inválida. Después de restaurar, las 49 pruebas pasaron. También se reejecutaron M1, M2 y M3. [Evidencia de las ejecuciones](evidencias/semana7/mutaciones.txt).
