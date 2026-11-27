@@ -44,7 +44,14 @@ def test_facturacion_da_analisis_y_alta_provisional_antes_de_aclarar() -> None:
     ("detalle", "esperada"),
     [
         ("Pueden registrar las ventas manualmente por otro sistema.", Severidad.MEDIA),
+        (
+            "Podemos registrar ventas en el sistema de respaldo autorizado.",
+            Severidad.MEDIA,
+        ),
+        ("Existe una vía autorizada para registrar las ventas.", Severidad.MEDIA),
         ("No existe otra forma de continuar.", Severidad.ALTA),
+        ("No hay una vía autorizada para registrar ventas.", Severidad.ALTA),
+        ("No hay un canal autorizado para registrar ventas.", Severidad.ALTA),
     ],
 )
 def test_continuidad_aclarada_actualiza_prioridad_y_resuelve_la_duda(
@@ -105,3 +112,14 @@ def test_utiliza_analisis_disponible_y_evidencia_sin_regenerar_preguntas() -> No
     assert resultado.evidencia == evidencia
     assert resultado.siguiente_paso
     assert not resultado.preguntas
+
+
+def test_una_via_seguida_de_una_condicion_no_se_da_por_disponible() -> None:
+    reporte = _reporte(
+        f"{_FACTURACION} Si existe una vía autorizada para registrar las ventas, "
+        "podremos continuar."
+    )
+    analisis = analizar_contexto(reporte)
+
+    assert analisis.sugerencia is None
+    assert orientar_reporte(reporte, analisis).prioridad_provisional is Severidad.ALTA
