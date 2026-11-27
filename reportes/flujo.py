@@ -1,12 +1,15 @@
 """Evaluación de reportes y corrección humana conservada en SQLite."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
+from hashlib import sha256
+import json
 from pathlib import Path
 import re
 import sqlite3
 
-from .priorizacion import Severidad, Sugerencia, sugerir_severidad
+from .contexto import AnalisisContextual, analizar_contexto
+from .priorizacion import Severidad, Sugerencia
 from .registro import Reporte
 
 
@@ -25,6 +28,10 @@ class Evaluacion:
     reporte: Reporte
     sugerencia: Sugerencia | None
     decision: DecisionSoporte | None
+    operacion_inferida: str | None = None
+    impacto: str = ""
+    origen: str = "Reglas locales"
+    analisis_chatbot_guardado: bool = False
 
     @property
     def severidad_vigente(self) -> Severidad | None:
@@ -70,6 +77,85 @@ def _existe_tabla(conexion: sqlite3.Connection, nombre: str) -> bool:
     return fila is not None
 
 
+def evaluacion_inicial(reporte: Reporte) -> Evaluacion:
+    """Evaluar el texto con las reglas disponibles, sin acceder a SQLite."""
+    analisis = analizar_contexto(reporte)
+    return Evaluacion(
+        reporte,
+        analisis.sugerencia,
+        None,
+        operacion_inferida=_operacion_identificada(analisis.operacion),
+        impacto=analisis.impacto,
+    )
+
+
+def _operacion_identificada(operacion: str) -> str | None:
+    return (
+        operacion if operacion.strip().lower() not in ("", "por identificar") else None
+    )
+
+
+def _huella(reporte: Reporte) -> str:
+    datos = (reporte.fecha.isoformat(), reporte.operacion, reporte.descripcion)
+    return sha256(json.dumps(datos, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _leer_analisis_chatbot(
+    conexion: sqlite3.Connection, numero: int, reporte: Reporte
+) -> AnalisisContextual | None:
+    if not _existe_tabla(conexion, "analisis_chatbot"):
+        return None
+    fila = conexion.execute(
+        """
+        SELECT operacion, impacto, severidad, regla, evidencia
+        FROM analisis_chatbot WHERE reporte_id = ? AND huella = ?
+        """,
+        (numero, _huella(reporte)),
+    ).fetchone()
+    if fila is None:
+        return None
+    operacion, impacto, severidad, regla, evidencia = fila
+    sugerencia = (
+        Sugerencia(Severidad(severidad), regla, evidencia) if severidad else None
+    )
+    return AnalisisContextual(operacion, sugerencia, impacto)
+
+
+def _combinar_analisis(
+    evaluacion: Evaluacion, analisis_chatbot: AnalisisContextual
+) -> Evaluacion:
+    fuente = evaluacion.origen
+    if evaluacion.sugerencia is None and analisis_chatbot.sugerencia is not None:
+        fuente = "IA local"
+    return replace(
+        evaluacion,
+        sugerencia=evaluacion.sugerencia or analisis_chatbot.sugerencia,
+        impacto=evaluacion.impacto or analisis_chatbot.impacto,
+        origen=fuente,
+        operacion_inferida=(
+            evaluacion.operacion_inferida
+            or _operacion_identificada(analisis_chatbot.operacion)
+        ),
+        analisis_chatbot_guardado=True,
+    )
+
+
+def _origen_guardado(conexion: sqlite3.Connection, numero: int) -> str:
+    if not _incluye_origen_sugerencia(conexion):
+        return "Reglas locales"
+    return conexion.execute(
+        "SELECT origen_sugerencia FROM revisiones_soporte WHERE reporte_id = ?",
+        (numero,),
+    ).fetchone()[0]
+
+
+def _incluye_origen_sugerencia(conexion: sqlite3.Connection) -> bool:
+    return any(
+        fila[1] == "origen_sugerencia"
+        for fila in conexion.execute("PRAGMA table_info(revisiones_soporte)")
+    )
+
+
 def _leer_evaluacion(conexion: sqlite3.Connection, numero: int) -> Evaluacion:
     """Consultar el reporte y, si existe, el snapshot de su revisión."""
     if not _existe_tabla(conexion, "reportes"):
@@ -94,12 +180,87 @@ def _leer_evaluacion(conexion: sqlite3.Connection, numero: int) -> Evaluacion:
             """,
             (numero,),
         ).fetchone()
+    evaluacion = evaluacion_inicial(reporte)
+    analisis_chatbot = _leer_analisis_chatbot(conexion, numero, reporte)
+    if analisis_chatbot is not None:
+        evaluacion = _combinar_analisis(evaluacion, analisis_chatbot)
     if revision is None:
-        return Evaluacion(reporte, sugerir_severidad(reporte), None)
+        return evaluacion
 
     sugerencia = Sugerencia(Severidad(revision[0]), revision[1], revision[2])
     decision = DecisionSoporte(Severidad(revision[3]), revision[4])
-    return Evaluacion(reporte, sugerencia, decision)
+    return replace(
+        evaluacion,
+        sugerencia=sugerencia,
+        decision=decision,
+        origen=_origen_guardado(conexion, numero),
+    )
+
+
+def guardar_analisis_chatbot(
+    ruta_bd: str | Path, reporte: Reporte, analisis: AnalisisContextual
+) -> Evaluacion:
+    """Conservar un análisis de IA validado solo para la versión que lo originó."""
+    numero = _numero_reporte(reporte.identificador)
+    sugerencia = analisis.sugerencia
+    if sugerencia is not None and (
+        not sugerencia.frase.strip() or sugerencia.frase not in reporte.descripcion
+    ):
+        sugerencia = None
+    impacto = analisis.impacto if analisis.impacto in reporte.descripcion else ""
+    operacion = " ".join(analisis.operacion.split())
+    descripcion = " ".join(reporte.descripcion.casefold().split())
+    if len(operacion) > 120 or operacion.casefold() not in descripcion:
+        operacion = "Por identificar"
+    validado = AnalisisContextual(operacion, sugerencia, impacto)
+    conexion = _abrir_base_existente(ruta_bd, "rw")
+    try:
+        conexion.execute("PRAGMA foreign_keys = ON")
+        with conexion:
+            conexion.execute("BEGIN IMMEDIATE")
+            actual = _leer_evaluacion(conexion, numero)
+            if actual.reporte != reporte or actual.analisis_chatbot_guardado:
+                return actual
+
+            conexion.execute(
+                """
+                CREATE TABLE IF NOT EXISTS analisis_chatbot (
+                    reporte_id INTEGER PRIMARY KEY REFERENCES reportes(id),
+                    huella TEXT NOT NULL,
+                    operacion TEXT NOT NULL,
+                    impacto TEXT NOT NULL,
+                    severidad TEXT,
+                    regla TEXT,
+                    evidencia TEXT
+                )
+                """
+            )
+            conexion.execute(
+                """
+                INSERT INTO analisis_chatbot (
+                    reporte_id, huella, operacion, impacto, severidad, regla, evidencia
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(reporte_id) DO UPDATE SET
+                    huella = excluded.huella,
+                    operacion = excluded.operacion,
+                    impacto = excluded.impacto,
+                    severidad = excluded.severidad,
+                    regla = excluded.regla,
+                    evidencia = excluded.evidencia
+                """,
+                (
+                    numero,
+                    _huella(reporte),
+                    operacion,
+                    impacto,
+                    sugerencia.severidad.value if sugerencia else None,
+                    sugerencia.regla if sugerencia else None,
+                    sugerencia.frase if sugerencia else None,
+                ),
+            )
+            return _combinar_analisis(actual, validado)
+    finally:
+        conexion.close()
 
 
 def evaluar_reporte(ruta_bd: str | Path, identificador: str) -> Evaluacion:
@@ -187,16 +348,22 @@ def corregir_severidad(
                     sugerencia_regla TEXT NOT NULL,
                     sugerencia_frase TEXT NOT NULL,
                     decision_severidad TEXT NOT NULL,
-                    motivo TEXT NOT NULL
+                    motivo TEXT NOT NULL,
+                    origen_sugerencia TEXT NOT NULL DEFAULT 'Reglas locales'
                 )
                 """
             )
+            if not _incluye_origen_sugerencia(conexion):
+                conexion.execute(
+                    "ALTER TABLE revisiones_soporte ADD COLUMN origen_sugerencia "
+                    "TEXT NOT NULL DEFAULT 'Reglas locales'"
+                )
             conexion.execute(
                 """
                 INSERT INTO revisiones_soporte (
                     reporte_id, sugerencia_severidad, sugerencia_regla,
-                    sugerencia_frase, decision_severidad, motivo
-                ) VALUES (?, ?, ?, ?, ?, ?)
+                    sugerencia_frase, decision_severidad, motivo, origen_sugerencia
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(reporte_id) DO UPDATE SET
                     decision_severidad = excluded.decision_severidad,
                     motivo = excluded.motivo
@@ -208,11 +375,10 @@ def corregir_severidad(
                     sugerencia.frase,
                     severidad.value,
                     motivo,
+                    evaluacion.origen,
                 ),
             )
-            resultado = Evaluacion(
-                evaluacion.reporte, sugerencia, DecisionSoporte(severidad, motivo)
-            )
+            resultado = replace(evaluacion, decision=DecisionSoporte(severidad, motivo))
     finally:
         conexion.close()
     return resultado

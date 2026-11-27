@@ -3,9 +3,17 @@
 from datetime import date
 from pathlib import Path
 
-from .flujo import Evaluacion, ampliar_reporte, corregir_severidad, evaluar_reporte
-from .priorizacion import Severidad, sugerir_severidad
-from .registro import registrar_reporte
+from .contexto import AnalisisContextual, inferir_operacion
+from .flujo import (
+    Evaluacion,
+    ampliar_reporte,
+    corregir_severidad,
+    evaluacion_inicial,
+    evaluar_reporte,
+    guardar_analisis_chatbot,
+)
+from .priorizacion import Severidad
+from .registro import Reporte, registrar_reporte
 
 
 class FormularioReportes:
@@ -16,19 +24,37 @@ class FormularioReportes:
         self.ruta_bd = ruta_bd
         self.evaluacion: Evaluacion | None = None
 
-    def registrar(self, descripcion: str, fecha_iso: str, operacion: str) -> Evaluacion:
-        """Validar la fecha, guardar el reporte y mostrar su primera sugerencia."""
-        fecha_iso = fecha_iso.strip()
-        mensaje = "Escribe una fecha válida en formato AAAA-MM-DD."
-        try:
-            fecha = date.fromisoformat(fecha_iso)
-        except ValueError as error:
-            raise ValueError(mensaje) from error
-        if fecha.isoformat() != fecha_iso:
-            raise ValueError(mensaje)
+    def registrar(
+        self,
+        descripcion: str,
+        fecha_iso: str | None = None,
+        operacion: str | None = None,
+    ) -> Evaluacion:
+        """Guardar la descripción e inferir la operación cuando se omite."""
+        fecha = date.today()
+        if fecha_iso is not None:
+            fecha_iso = fecha_iso.strip()
+            mensaje = "Escribe una fecha válida en formato AAAA-MM-DD."
+            try:
+                fecha = date.fromisoformat(fecha_iso)
+            except ValueError as error:
+                raise ValueError(mensaje) from error
+            if fecha.isoformat() != fecha_iso:
+                raise ValueError(mensaje)
+        if operacion is None:
+            operacion = inferir_operacion(
+                descripcion if isinstance(descripcion, str) else ""
+            )
 
         reporte = registrar_reporte(self.ruta_bd, descripcion, fecha, operacion)
-        self.evaluacion = Evaluacion(reporte, sugerir_severidad(reporte), None)
+        self.evaluacion = evaluacion_inicial(reporte)
+        return self.evaluacion
+
+    def completar_analisis(
+        self, reporte: Reporte, analisis: AnalisisContextual
+    ) -> Evaluacion:
+        """Guardar la ampliación del modelo con los datos exactos que recibió."""
+        self.evaluacion = guardar_analisis_chatbot(self.ruta_bd, reporte, analisis)
         return self.evaluacion
 
     def consultar(self, identificador: str) -> Evaluacion:

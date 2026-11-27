@@ -107,14 +107,14 @@ La carpeta de una ruta personalizada debe existir. La biblioteca también se pue
 
 En la carpeta **SEMINARIO**, haz doble clic en **Abrir el integrador**. El acceso directo usa el Python del proyecto. También puedes abrir `interfaz.py` con Python. Ambos usan `%LOCALAPPDATA%\AsistenteReportes\reportes.sqlite3` y muestran su ruta al pie de la ventana.
 
-1. Llena la descripción, la fecha y la operación, o pulsa **Cargar ejemplo** para usar datos ficticios.
-2. Pulsa **Registrar reporte**. Si la descripción respalda una severidad, la prioridad se aplica automáticamente y se muestra la frase que la justifica.
-3. Si la prioridad figura **Por aclarar**, responde las preguntas con **Añadir información**. El asistente conserva el identificador y vuelve a evaluar el caso. Para abrir un reporte guardado, escribe su identificador y pulsa **Consultar**.
+1. Escribe qué ocurrió en la descripción, o pulsa **Cargar ejemplo** para usar datos ficticios.
+2. Pulsa **Registrar y analizar**. Se completa la fecha actual y el asistente identifica la operación, el impacto y la prioridad que respalda el texto. El análisis aparece encima de la descripción registrada.
+3. Si la prioridad figura **Por aclarar**, usa **Añadir información** para completar el dato que haga falta. El asistente conserva el identificador y vuelve a evaluar el caso. Para abrir un reporte guardado, escribe su identificador y pulsa **Consultar**.
 4. Usa **Ajuste de soporte** cuando haga falta modificar la prioridad. El motivo es obligatorio para guardar ese cambio.
 
-**Chatbot local en Windows.** El modelo elige preguntas de un catálogo sobre impacto, alcance y alternativas. La aplicación mantiene las reglas de severidad y la frase original como respaldo de cada prioridad. Usa reportes ficticios y evita escribir credenciales o datos personales.
+**IA local en Windows.** El programa identifica el impacto, el alcance y las alternativas descritas. Cuando necesita interpretar un caso menos claro, el modelo local complementa el análisis con evidencia literal de la descripción. Usa reportes ficticios y evita escribir credenciales o datos personales.
 
-Para habilitarlo en otro equipo Windows x64, extrae el paquete CPU x64 de llama.cpp en `%LOCALAPPDATA%\AsistenteReportes\modelo`, con `llama-completion.exe` y sus DLL juntas. Copia allí `qwen2.5-1.5b-instruct-q4_k_m.gguf` (alrededor de 1,1 GB). La interfaz funciona con preguntas de respaldo si no están los archivos del modelo. [llama.cpp b12816](https://github.com/ggml-org/llama.cpp/releases/tag/b12816) · [Qwen2.5 1.5B Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/tree/91cad51170dc346986eccefdc2dd33a9da36ead9)
+Para habilitarlo en otro equipo Windows x64, extrae el paquete CPU x64 de llama.cpp en `%LOCALAPPDATA%\AsistenteReportes\modelo`, con `llama-completion.exe` y sus DLL juntas. Copia allí `qwen2.5-1.5b-instruct-q4_k_m.gguf` (alrededor de 1,1 GB). El análisis por reglas y las preguntas de seguimiento también funcionan sin los archivos del modelo. [llama.cpp b12816](https://github.com/ggml-org/llama.cpp/releases/tag/b12816) · [Qwen2.5 1.5B Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/tree/91cad51170dc346986eccefdc2dd33a9da36ead9)
 
 Si quieres usar otra base, ejecuta `interfaz.py` con `--bd` y la ruta del archivo SQLite. La carpeta de esa ruta debe existir.
 
@@ -133,7 +133,7 @@ $base = Join-Path $env:TEMP ('priorizacion-' + [guid]::NewGuid() + '.sqlite3')
 
 Primero se obtiene **Media** con la frase y la regla que sustentan la alternativa. Después se observa **Alta** como severidad vigente, junto con la sugerencia original y el motivo. Los reportes sin evidencia suficiente quedan pendientes de revisión. Se exige un motivo para corregir una sugerencia. Las bases existentes de HU-01 son compatibles y la tabla de revisiones se crea al guardar la primera corrección.
 
-El flujo local cubre el registro (HU-01), la consulta (HU-02), la sugerencia y evidencia (HU-05 y HU-06) y el ajuste de soporte (HU-08). Añadir contexto al reporte cubre la ampliación descrita en HU-04. Para estimar la urgencia, las reglas usan las señales del texto y dejan la prioridad por aclarar cuando falta evidencia. La interfaz incluye un modelo generativo local para escoger las preguntas de seguimiento.
+El flujo local cubre el registro (HU-01), la consulta (HU-02), la sugerencia y evidencia (HU-05 y HU-06) y el ajuste de soporte (HU-08). Añadir contexto al reporte cubre la ampliación descrita en HU-04. Para estimar la urgencia, las reglas usan las señales del texto y dejan la prioridad por aclarar cuando falta evidencia. La interfaz incluye un modelo generativo local que puede complementar las reglas al identificar la operación o interpretar el impacto descrito.
 
 ## 5. Pruebas y revisión
 

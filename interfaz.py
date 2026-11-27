@@ -2,7 +2,6 @@
 
 import argparse
 from concurrent.futures import Future, ThreadPoolExecutor
-from datetime import date
 import os
 from pathlib import Path
 import sqlite3
@@ -10,11 +9,13 @@ import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 from tkinter.scrolledtext import ScrolledText
 
-from reportes.chatbot import preguntas_chatbot
+from reportes.chatbot import analizar_chatbot
+from reportes.contexto import OPERACION_PENDIENTE, AnalisisContextual
 from reportes.flujo import Evaluacion
 from reportes.formulario import FormularioReportes
 from reportes.orientacion import orientar_reporte
 from reportes.priorizacion import Severidad
+from reportes.registro import Reporte
 
 
 class VentanaReportes(ttk.Frame):
@@ -27,9 +28,8 @@ class VentanaReportes(ttk.Frame):
         self._identificador_consultado: str | None = None
         self._actualizando_identificador = False
         self._chatbot = ThreadPoolExecutor(max_workers=1)
-        self._consulta_chatbot: Future[tuple[str, ...]] | None = None
-        self.fecha = tk.StringVar(value=date.today().isoformat())
-        self.operacion = tk.StringVar()
+        self._consulta_chatbot: Future[AnalisisContextual | None] | None = None
+        self.aviso_analisis = tk.StringVar()
         self.identificador = tk.StringVar()
         self.severidad = tk.StringVar(value=Severidad.ALTA.value)
         self.estado = tk.StringVar(
@@ -91,7 +91,7 @@ class VentanaReportes(ttk.Frame):
         )
         ttk.Label(
             cabecera,
-            text="Recibe una prioridad automática o preguntas para aclarar el caso.",
+            text="Describe el incidente para identificar la operación y su impacto.",
             style="Secundario.TLabel",
         ).grid(row=1, column=0, sticky="w", pady=(5, 0))
 
@@ -116,35 +116,26 @@ class VentanaReportes(ttk.Frame):
             undo=True,
         )
         self.descripcion.grid(row=1, column=0, sticky="nsew")
-        ttk.Label(panel, text="Fecha  ·  AAAA-MM-DD").grid(
-            row=2, column=0, sticky="w", pady=(14, 5)
-        )
-        ttk.Entry(panel, textvariable=self.fecha).grid(row=3, column=0, sticky="ew")
-        ttk.Label(panel, text="Operación afectada").grid(
-            row=4, column=0, sticky="w", pady=(12, 5)
-        )
-        ttk.Entry(panel, textvariable=self.operacion).grid(row=5, column=0, sticky="ew")
         ttk.Label(
             panel,
-            text="Ejemplos de operación: pago, confirmación o recuperación de acceso.",
+            text="La fecha de registro y la operación se completan automáticamente.",
             style="Secundario.TLabel",
             wraplength=310,
-        ).grid(row=6, column=0, sticky="w", pady=(5, 12))
+        ).grid(row=2, column=0, sticky="w", pady=(10, 12))
         ttk.Button(
             panel,
-            text="Registrar reporte",
+            text="Registrar y analizar",
             style="Accion.TButton",
             command=self._registrar,
-        ).grid(row=7, column=0, sticky="ew")
+        ).grid(row=3, column=0, sticky="ew")
         ttk.Button(panel, text="Cargar ejemplo", command=self._cargar_ejemplo).grid(
-            row=8, column=0, sticky="ew", pady=(8, 0)
+            row=4, column=0, sticky="ew", pady=(8, 0)
         )
         ttk.Label(
             panel,
-            text="El ejemplo solo completa el formulario.\nCtrl+Intro: registrar.",
+            text="Ctrl+Intro para registrar.",
             style="Secundario.TLabel",
-            wraplength=310,
-        ).grid(row=9, column=0, sticky="w", pady=(8, 0))
+        ).grid(row=5, column=0, sticky="w", pady=(8, 0))
 
     def _crear_revision(self, padre: ttk.Frame) -> None:
         panel = ttk.LabelFrame(padre, text="Análisis del reporte", padding=16)
@@ -177,6 +168,9 @@ class VentanaReportes(ttk.Frame):
             state="disabled",
         )
         self.boton_ampliar.grid(row=1, column=2, padx=(8, 0))
+        ttk.Label(
+            buscador, textvariable=self.aviso_analisis, style="Secundario.TLabel"
+        ).grid(row=2, column=1, columnspan=2, sticky="e", pady=(5, 10))
         self.resultado = ScrolledText(
             panel,
             height=12,
@@ -256,7 +250,7 @@ class VentanaReportes(ttk.Frame):
     def _limpiar_resultado(self) -> None:
         """Retirar datos anteriores cuando ya no hay una selección confirmada."""
         self._identificador_consultado = None
-        self._cancelar_aclaracion()
+        self._cancelar_analisis()
         self.boton_ampliar.configure(state="disabled")
         self._habilitar_correccion(False)
         self.resultado.configure(state="normal")
@@ -273,8 +267,10 @@ class VentanaReportes(ttk.Frame):
         self.motivo.configure(state="disabled")
         self.severidad.set(Severidad.ALTA.value)
 
-    def _mostrar_evaluacion(self, evaluacion: Evaluacion) -> None:
-        self._cancelar_aclaracion()
+    def _mostrar_evaluacion(
+        self, evaluacion: Evaluacion, *, consultar_modelo: bool = True
+    ) -> None:
+        self._cancelar_analisis()
         reporte = evaluacion.reporte
         self._actualizando_identificador = True
         try:
@@ -286,37 +282,31 @@ class VentanaReportes(ttk.Frame):
         self.resultado.configure(state="normal")
         self.resultado.delete("1.0", "end")
         self.resultado.insert("end", f"{reporte.identificador}\n", "titulo")
-        self.resultado.insert(
-            "end", f"{reporte.fecha.isoformat()}  ·  {reporte.operacion}\n\n"
-        )
-        self.resultado.insert("end", f"{reporte.descripcion}\n\n")
+        operacion = evaluacion.operacion_inferida or reporte.operacion
+        self.resultado.insert("end", f"{reporte.fecha.isoformat()} · {operacion}\n\n")
         sugerencia = evaluacion.sugerencia
         decision = evaluacion.decision
         vigente = evaluacion.severidad_vigente
         if sugerencia is None:
             orientacion = orientar_reporte(reporte)
             self.resultado.insert("end", "Prioridad por aclarar\n", "seccion")
-            self.resultado.insert("end", f"{orientacion.observacion}\n\n")
-            rango_inicio = self.resultado.index("end-1c")
-            self.resultado.insert("end", "Qué falta saber\n", "seccion")
-            self.resultado.insert("end", self._texto_preguntas(orientacion.preguntas))
-            rango_fin = self.resultado.index("end-1c")
-            self._consulta_chatbot = self._chatbot.submit(preguntas_chatbot, reporte)
-            self.ventana.after(
-                150,
-                self._recibir_aclaracion,
-                self._consulta_chatbot,
-                rango_inicio,
-                rango_fin,
-            )
+            observacion = evaluacion.impacto or orientacion.observacion
+            self.resultado.insert("end", f"{observacion}\n")
+            if orientacion.preguntas:
+                self.resultado.insert("end", "\nQué falta saber\n", "seccion")
+                for pregunta in orientacion.preguntas:
+                    self.resultado.insert("end", f"• {pregunta}\n")
         else:
             titulo = (
                 "Prioridad automática" if decision is None else "Prioridad ajustada"
             )
             self.resultado.insert("end", f"{titulo} · {vigente.value}\n", "seccion")
+            if evaluacion.impacto and evaluacion.impacto != sugerencia.frase:
+                self.resultado.insert("end", f"{evaluacion.impacto}\n")
             self.resultado.insert(
                 "end",
-                f"Regla: {sugerencia.regla}\nFrase literal: {sugerencia.frase}\n",
+                f"Fundamento ({evaluacion.origen}): {sugerencia.regla}\n"
+                f"Evidencia: {sugerencia.frase}\n",
             )
             if decision is not None:
                 self.resultado.insert(
@@ -324,8 +314,10 @@ class VentanaReportes(ttk.Frame):
                     f"Prioridad automática original: {sugerencia.severidad.value}\n"
                     f"Motivo del ajuste: {decision.motivo}\n",
                 )
-        self.resultado.yview_moveto(0)
+        self.resultado.insert("end", "\nDescripción registrada\n", "seccion")
+        self.resultado.insert("end", reporte.descripcion)
         self.resultado.configure(state="disabled")
+        self.resultado.yview_moveto(0)
         self._habilitar_correccion(sugerencia is not None)
         if vigente is not None:
             self.severidad.set(vigente.value)
@@ -341,34 +333,55 @@ class VentanaReportes(ttk.Frame):
             else "Pulsa Añadir información para que el asistente reevalúe el caso."
         )
 
-    @staticmethod
-    def _texto_preguntas(preguntas: tuple[str, ...]) -> str:
-        return "".join(f"• {pregunta}\n" for pregunta in preguntas)
+        if (
+            consultar_modelo
+            and decision is None
+            and not evaluacion.analisis_chatbot_guardado
+            and (sugerencia is None or operacion == OPERACION_PENDIENTE)
+        ):
+            self.aviso_analisis.set("Analizando con IA local…")
+            self._consulta_chatbot = self._chatbot.submit(analizar_chatbot, reporte)
+            self.ventana.after(
+                150, self._recibir_analisis, self._consulta_chatbot, reporte
+            )
 
-    def _cancelar_aclaracion(self) -> None:
+    def _cancelar_analisis(self) -> None:
         if self._consulta_chatbot is not None:
             self._consulta_chatbot.cancel()
             self._consulta_chatbot = None
+        self.aviso_analisis.set("")
 
-    def _recibir_aclaracion(
-        self, consulta: Future[tuple[str, ...]], inicio: str, fin: str
+    def _recibir_analisis(
+        self, consulta: Future[AnalisisContextual | None], reporte: Reporte
     ) -> None:
         if consulta is not self._consulta_chatbot:
             return
         if not consulta.done():
-            self.ventana.after(150, self._recibir_aclaracion, consulta, inicio, fin)
+            self.ventana.after(150, self._recibir_analisis, consulta, reporte)
             return
+
         self._consulta_chatbot = None
-        preguntas = consulta.result()
-        if preguntas:
-            self.resultado.configure(state="normal")
-            self.resultado.delete(inicio, fin)
-            self.resultado.insert("end", "Preguntas del chatbot local\n", "seccion")
-            self.resultado.insert("end", self._texto_preguntas(preguntas))
-            self.resultado.configure(state="disabled")
+        self.aviso_analisis.set("")
+        analisis = consulta.result()
+        if analisis is None:
+            return
+
+        anterior = self.formulario.evaluacion
+        severidad = self.severidad.get()
+        motivo = self.motivo.get("1.0", "end-1c")
+        try:
+            evaluacion = self.formulario.completar_analisis(reporte, analisis)
+        except (ValueError, LookupError, sqlite3.Error, OSError) as error:
+            self._informar_error(error)
+            return
+        self._mostrar_evaluacion(evaluacion, consultar_modelo=False)
+        if motivo and anterior and anterior.sugerencia == evaluacion.sugerencia:
+            self.severidad.set(severidad)
+            self.motivo.delete("1.0", "end")
+            self.motivo.insert("1.0", motivo)
 
     def _cerrar(self) -> None:
-        self._cancelar_aclaracion()
+        self._cancelar_analisis()
         self._chatbot.shutdown(wait=False, cancel_futures=True)
         self.ventana.destroy()
 
@@ -378,8 +391,8 @@ class VentanaReportes(ttk.Frame):
             return
         detalle = simpledialog.askstring(
             f"Añadir información a {identificador}",
-            "Responde las preguntas de análisis que puedas. Describe el impacto y "
-            "las alternativas de acceso sin escribir contraseñas ni datos personales.",
+            "Agrega los efectos, otras actividades afectadas o los recursos que "
+            "todavía se pueden usar. Omite contraseñas y datos personales.",
             parent=self.ventana,
         )
         if detalle is None:
@@ -399,9 +412,7 @@ class VentanaReportes(ttk.Frame):
     def _registrar(self) -> None:
         try:
             evaluacion = self.formulario.registrar(
-                self.descripcion.get("1.0", "end-1c"),
-                self.fecha.get(),
-                self.operacion.get(),
+                self.descripcion.get("1.0", "end-1c")
             )
         except (ValueError, LookupError, sqlite3.Error, OSError) as error:
             self._informar_error(error)
@@ -446,9 +457,7 @@ class VentanaReportes(ttk.Frame):
             "No se puede pagar en la aplicación, pero se puede completar "
             "el pedido por teléfono",
         )
-        self.fecha.set(date.today().isoformat())
-        self.operacion.set("pago")
-        self.estado.set("Ejemplo sintético cargado. Pulsa Registrar para guardarlo.")
+        self.estado.set("Ejemplo cargado. Pulsa Registrar y analizar para evaluarlo.")
         self.descripcion.focus_set()
 
     def _enfocar_consulta(self, _evento: tk.Event) -> str:
