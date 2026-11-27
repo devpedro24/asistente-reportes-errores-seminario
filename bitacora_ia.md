@@ -192,3 +192,9 @@ Fecha de las entradas: 2026-11-22. Herramienta: Codex y agentes auxiliares. Base
 - **Propuesta y decisión.** Se implementó un clasificador determinista con criterios de la propuesta y de HU-05/HU-06. Soporte puede corregir la severidad con motivo obligatorio. Se conservan la frase original, la regla y la sugerencia por separado de la decisión humana.
 - **Revisión.** Una primera regla confundía la pantalla de pago con un bloqueo para pagar y aceptaba una vía alternativa de otra operación. Los casos fallaron en pytest. Se restringió el bloqueo a la acción afectada, se verificó que la alternativa permita completar el pedido o la misma operación y se descartaron afirmaciones que el reporte niega explícitamente.
 - **Verificación.** Las pruebas usan casos sintéticos y una base temporal de SQLite. El comando compartido del pipeline registra cobertura, linter y auditoría de dependencias bajo `artifacts/`. La ejecución local obtuvo 82 pruebas aprobadas y 97 % de cobertura de líneas. El lote sintético de referencia obtuvo 15 aciertos de 15.
+
+## Integrador · Interfaz gráfica
+
+- **Solicitud.** Permitir que el flujo se pruebe desde una ventana con formularios y un acceso directo local.
+- **Decisión.** Usar Tkinter y mantener el almacenamiento, las reglas y la revisión de soporte en el paquete existente. El formulario conserva el reporte consultado para impedir una corrección accidental al cambiar el identificador.
+- **Verificación.** Se comprobó el controlador con SQLite temporal, incluidos el registro, la consulta, el cambio persistido, las fechas inválidas y los reportes sin evidencia. La apertura de la ventana corresponde al primer uso de Pedro.

@@ -103,6 +103,16 @@ En una base nueva muestra REP-001, los datos guardados y `Registro vacío rechaz
 
 La carpeta de una ruta personalizada debe existir. La biblioteca también se puede llamar con la firma de la sección 1. No hay un servidor web que iniciar.
 
+### Interfaz gráfica en Windows
+
+En la carpeta **SEMINARIO**, haz doble clic en **Abrir el integrador**. El acceso directo usa el Python del proyecto y guarda los reportes en `reportes_integrador.sqlite3`, junto a las demás carpetas del seminario.
+
+1. Llena la descripción, la fecha y la operación, o pulsa **Cargar ejemplo** para usar datos ficticios.
+2. Pulsa **Registrar**. A la derecha verás el identificador, la severidad sugerida, la regla y su frase de evidencia.
+3. Elige la severidad que revisó soporte, escribe el motivo y guarda la corrección. Para recuperar un reporte de otra sesión, escribe su identificador y pulsa **Consultar**.
+
+Si trabajas desde otra copia del proyecto, el punto de entrada gráfico es `interfaz.py`. Acepta `--bd` para usar un archivo SQLite existente o crear uno en la primera alta.
+
 ### Flujo del proyecto integrador
 
 Desde la raíz del proyecto, usa un archivo SQLite nuevo para reproducir el ejemplo con `REP-001`:
