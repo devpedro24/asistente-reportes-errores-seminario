@@ -108,7 +108,7 @@ La carpeta de una ruta personalizada debe existir. La biblioteca también se pue
 En la carpeta **SEMINARIO**, haz doble clic en **Abrir el integrador**. El acceso directo usa el Python del proyecto. También puedes abrir `interfaz.py` con Python. Ambos usan `%LOCALAPPDATA%\AsistenteReportes\reportes.sqlite3` y muestran su ruta al pie de la ventana.
 
 1. Escribe qué ocurrió en la descripción, o pulsa **Cargar ejemplo** para usar datos ficticios.
-2. Pulsa **Registrar y analizar**. La app completa la fecha y muestra la operación, el impacto y el siguiente paso. Si varias personas tienen una tarea bloqueada y falta confirmar una vía alternativa, presenta **Alta provisional** y señala qué debe confirmarse.
+2. Pulsa **Registrar y analizar**. La app completa la fecha y muestra el impacto, el siguiente paso y qué hacer **Mientras se revisa** el incidente. Las medidas temporales dependen de la operación y de si existe una alternativa autorizada. Si varias personas tienen una tarea bloqueada y falta confirmar una vía, la app presenta **Alta provisional**.
 3. Usa **Añadir información** para aclarar el impacto. El asistente conserva el identificador y vuelve a evaluar el caso. Usa **Ajuste de soporte** si necesitas modificar una prioridad ya confirmada por el análisis. Escribe el motivo del ajuste.
 4. En **Todos los reportes**, filtra por Alta, Media, Baja o Por aclarar y ordena de mayor a menor prioridad o a la inversa. Las prioridades provisionales aparecen marcadas. Selecciona un caso y pulsa **Abrir reporte** para ver su análisis.
 

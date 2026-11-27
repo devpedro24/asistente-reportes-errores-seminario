@@ -324,6 +324,9 @@ class VentanaReportes(ttk.Frame):
         if orientacion.siguiente_paso:
             self.resultado.insert("end", "\nSiguiente paso\n", "seccion")
             self.resultado.insert("end", f"{orientacion.siguiente_paso}\n")
+        if orientacion.mientras_se_revisa:
+            self.resultado.insert("end", "\nMientras se revisa\n", "seccion")
+            self.resultado.insert("end", f"{orientacion.mientras_se_revisa}\n")
         if orientacion.preguntas:
             self.resultado.insert("end", "\nPor confirmar\n", "seccion")
             for pregunta in orientacion.preguntas:

@@ -56,6 +56,13 @@ _FALLO = re.compile(
     r"no (?:se )?(?:pued\w+|pud\w+|tiene|tienen|funciona|responde|respondio|"
     r"logran?|permite)|impide)\b"
 )
+_NOMBRE_VIA = r"(?:alternativa|(?:otra )?(?:forma|via|manera|opcion)|(?:otro )?canal)"
+_TAREA_DE_LA_VIA = (
+    r"(?:continuar|trabajar|operar|realizar la tarea|"
+    r"completar (?:la tarea|el trabajo|las transacciones)|"
+    r"registrar (?:las |nuevas )?ventas)"
+)
+_AUTORIZADA = r"(?:autorizad[oa]|aprobad[oa])"
 _ALTERNATIVA = re.compile(
     r"\b(?:pued[oe]n?|podemos|pud[eo]|pudieron|se logro|es posible)\s+"
     r"(?:aun\s+|todavia\s+)?"
@@ -64,20 +71,22 @@ _ALTERNATIVA = re.compile(
     r"\b(?:desde|por|mediante|en|usando|con) (?:un |una |el |la )?"
     r"(?:computador\w*|equipo alternativo|otra (?:via|manera|forma|herramienta)|"
     r"otro (?:medio|canal|dispositivo|equipo|puesto|sistema)|"
+    r"(?:sistema|caja|canal|equipo) de (?:respaldo|contingencia)|"
     r"telefono|correo|web|navegador|planilla|hoja de calculo))\b"
+    rf"|\b(?:hay|existe|contamos con|disponemos de) (?:un(?:a)? )?{_NOMBRE_VIA}"
+    rf" {_AUTORIZADA} (?:de|para) {_TAREA_DE_LA_VIA}\b"
 )
 _DUDA = re.compile(
     r"\b(?:quiz(?:a|as)|tal vez|probablemente|posiblemente|si llega a|"
     r"en caso de que|si (?:dos|tres|varias|varios|todos|todas|nadie|el equipo)|"
+    r"si (?:hay|existe|contamos con|disponemos de)\b[^.!?;]*[,;]|"
     r"si (?:le[s]? |se )?(?:asignan|otorgan|permiten|autorizan|aprueban)|"
     r"(?:aunque|pero) (?:ya |ahora )?no(?:[.!?;]|$))"
 )
 _NO_HAY_VIA = re.compile(
-    r"\bno (?:hay|existe|tenemos|tienen) (?:ninguna )?"
-    r"(?:alternativa|otra (?:forma|via|manera|opcion))"
-    r"(?:\s+(?:de|para) (?:continuar|trabajar|operar|realizar la tarea|"
-    r"completar (?:la tarea|el trabajo|las transacciones)|"
-    r"registrar (?:las |nuevas )?ventas)\b|\s*[.!?;]?$)"
+    r"\bno (?:hay|existe|tenemos|tienen|contamos con) "
+    rf"(?:(?:ningun[ao]|un[ao]?) )?{_NOMBRE_VIA}(?: {_AUTORIZADA})?"
+    rf"(?:\s+(?:de|para) {_TAREA_DE_LA_VIA}\b|\s*[.!?;]?$)"
 )
 _GRUPO_AFECTADO = (
     r"(?:dos|tres|cuatro|cinco|[2-9][0-9]*|1[0-9]+|varios|varias|todas las|todos los)"

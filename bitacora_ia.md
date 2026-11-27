@@ -223,3 +223,9 @@ Fecha de las entradas: 2026-11-22. Herramienta: Codex y agentes auxiliares. Base
 - **Hallazgo.** En el caso de facturación, la interfaz detectó la operación y pidió confirmar otra vía, aunque la descripción ya permitía explicar el bloqueo de ventas para tres empleados.
 - **Ajuste aceptado.** Mostrar el impacto y un siguiente paso aunque falte información. Si el bloqueo afecta a varias personas, mostrar Alta provisional y distinguir el hecho confirmado de la alternativa por verificar. La bandeja agrupa los reportes por su prioridad visible y mantiene al final los que aún no tienen una estimación.
 - **Verificación.** La regresión del reporte de facturación comprueba la etiqueta de operación limpia, la estimación provisional y la pregunta sobre la alternativa. Los casos de SQLite temporal comprueban el filtro, el orden y la prioridad vigente tras un ajuste de soporte. La navegación se probó con controles simulados.
+
+## Integrador · Medidas mientras se revisa un incidente
+
+- **Solicitud.** Mantener el escalamiento a soporte y proponer cómo continuar según el problema y las alternativas disponibles.
+- **Decisión.** Mostrar la medida temporal por separado. En ventas, usar un canal alterno si está autorizado. Si no existe o está por confirmar, conservar las operaciones pendientes mediante el proceso interno. Antes de reintentar, verificar cuáles ventas ya se registraron.
+- **Verificación.** Se probaron los tres estados de la alternativa en facturación, así como la orientación para pagos, acceso y dispositivos. La prueba de interfaz comprueba que el plan temporal aparece junto con el escalamiento y el dato por confirmar.
