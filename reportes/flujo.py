@@ -120,6 +120,35 @@ def evaluar_reporte(ruta_bd: str | Path, identificador: str) -> Evaluacion:
     return evaluacion
 
 
+def ampliar_reporte(
+    ruta_bd: str | Path, identificador: str, detalle: str
+) -> Evaluacion:
+    """Añadir contexto al mismo reporte y recalcular su evaluación."""
+    if not isinstance(detalle, str):
+        raise TypeError("El detalle debe ser texto")
+    detalle = detalle.strip()
+    if not detalle:
+        raise ValueError("Escribe un detalle antes de guardar")
+
+    numero = _numero_reporte(identificador)
+    conexion = _abrir_base_existente(ruta_bd, "rw")
+    try:
+        with conexion:
+            conexion.execute("BEGIN IMMEDIATE")
+            if not _existe_tabla(conexion, "reportes"):
+                raise LookupError("Reporte no encontrado")
+            actualizacion = conexion.execute(
+                "UPDATE reportes SET descripcion = descripcion || ? WHERE id = ?",
+                (f"\n\n{detalle}", numero),
+            )
+            if actualizacion.rowcount != 1:
+                raise LookupError("Reporte no encontrado")
+            evaluacion = _leer_evaluacion(conexion, numero)
+    finally:
+        conexion.close()
+    return evaluacion
+
+
 def corregir_severidad(
     ruta_bd: str | Path,
     identificador: str,

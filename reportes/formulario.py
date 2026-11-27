@@ -3,7 +3,7 @@
 from datetime import date
 from pathlib import Path
 
-from .flujo import Evaluacion, corregir_severidad, evaluar_reporte
+from .flujo import Evaluacion, ampliar_reporte, corregir_severidad, evaluar_reporte
 from .priorizacion import Severidad, sugerir_severidad
 from .registro import registrar_reporte
 
@@ -35,6 +35,19 @@ class FormularioReportes:
         """Cambiar la selección al reporte solicitado si existe."""
         self.evaluacion = None
         self.evaluacion = evaluar_reporte(self.ruta_bd, identificador.strip().upper())
+        return self.evaluacion
+
+    def ampliar(self, identificador: str, detalle: str) -> Evaluacion:
+        """Guardar información adicional sobre el reporte en pantalla."""
+        actual = self.evaluacion
+        if (
+            actual is None
+            or actual.reporte.identificador != identificador.strip().upper()
+        ):
+            raise ValueError("Consulta el reporte antes de añadir información.")
+        self.evaluacion = ampliar_reporte(
+            self.ruta_bd, actual.reporte.identificador, detalle
+        )
         return self.evaluacion
 
     def corregir(self, identificador: str, severidad: str, motivo: str) -> Evaluacion:

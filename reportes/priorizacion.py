@@ -69,6 +69,39 @@ _CONTEXTO_NEGADO_O_DUDOSO = re.compile(
     r"no es cierto que|no hay evidencia de que)(?:\s+(?:el|la|los|las))?\s*$"
 )
 
+_CONTEXTO_ACCESO = re.compile(
+    r"\b(?:contrasenas?|autenticacion|login|inici(?:ar|o de) sesion|"
+    r"recuper(?:ar|acion de) (?:mi|la|su) cuenta)\b"
+)
+_ACCION_ACCESO = r"(?:iniciar sesion|entrar|ingresar|acceder)"
+_BLOQUEO_ACCESO_GENERAL = re.compile(
+    r"\b(?:(?:varias|muchas|todas las) personas no (?:pueden|logran)|"
+    r"(?:varios|muchos|todos los) usuarios no (?:pueden|logran)|"
+    rf"(?:nadie|ningun usuario) (?:puede|pudo|logra))\s+{_ACCION_ACCESO}\b"
+)
+_FALLO_ACCESO = re.compile(
+    rf"\b(?:no (?:se )?(?:pueden?|puedo|pude|pudo|logran?|deja|permite) "
+    rf"(?:{_ACCION_ACCESO}|recuperar|restablecer)|"
+    r"(?:recuperacion|restablecimiento|inicio de sesion) (?:falla|fallo|no funciona))\b"
+)
+_SIN_ALTERNATIVA_ACCESO = re.compile(
+    r"\bno (?:hay|existe) (?:ninguna )?(?:otra (?:forma|via|manera|opcion)|alternativa)"
+    rf"(?: (?:de|para) (?:{_ACCION_ACCESO}|acceso|recuperar la cuenta)\b|[.!?;]?$)"
+)
+_ALTERNATIVA_ACCESO = re.compile(
+    r"(?:^|\bpero )"
+    r"(?:(?:yo|si|ahora)\s+)?(?:se (?:puede|pudo|logro)|es posible|"
+    rf"puedo|pude|podemos|logramos|logre)\s+(?:{_ACCION_ACCESO}|"
+    r"(?:recuperar|restablecer) (?:mi |la |su )?(?:cuenta|contrasena))"
+    r"\s+(?:por|desde|mediante|usando|en|con)\s+"
+    r"(?:(?:la|el|una|un|mi)\s+)?(?:otra via|otro metodo|otro canal|"
+    r"correo(?: electronico)?|telefono|web|navegador|otro dispositivo|"
+    r"aplicacion|app|codigo de respaldo|cuenta vinculada)\b"
+)
+_ALTERNATIVA_DUDOSA = re.compile(
+    r"\b(?:quizas?|tal vez|probablemente|posiblemente|(?:pero|aunque) (?:ya )?no)\b"
+)
+
 
 def _normalizar(texto: str) -> str:
     descompuesto = unicodedata.normalize("NFD", texto.casefold())
@@ -92,6 +125,55 @@ def _familia_operacion(texto: str) -> str | None:
     return coincidencia.lastgroup if coincidencia else None
 
 
+def _es_contexto_de_acceso(reporte: Reporte) -> bool:
+    """Identificar incidencias relacionadas con autenticación o recuperación."""
+    operacion = _normalizar(reporte.operacion)
+    return operacion == "acceso" or bool(
+        _CONTEXTO_ACCESO.search(operacion)
+        or _CONTEXTO_ACCESO.search(_normalizar(reporte.descripcion))
+    )
+
+
+def _sugerir_acceso(
+    descripcion: str, frases: list[tuple[str, str]]
+) -> Sugerencia | None:
+    bloqueo = sin_alternativa = alternativa = None
+    hay_fallo = False
+    for frase, normalizada in frases:
+        if _senales_afirmadas(_BLOQUEO_ACCESO_GENERAL, normalizada):
+            hay_fallo = True
+            bloqueo = frase
+        if _senales_afirmadas(_FALLO_ACCESO, normalizada):
+            hay_fallo = True
+        if _senales_afirmadas(_SIN_ALTERNATIVA_ACCESO, normalizada):
+            sin_alternativa = frase
+        if (
+            hay_fallo
+            and _senales_afirmadas(_ALTERNATIVA_ACCESO, normalizada)
+            and not _ALTERNATIVA_DUDOSA.search(normalizada)
+        ):
+            alternativa = frase
+
+    if alternativa is not None:
+        if sin_alternativa is not None:
+            return None
+        return Sugerencia(
+            Severidad.MEDIA, "vía alternativa de acceso disponible", alternativa
+        )
+    if bloqueo is None or sin_alternativa is None:
+        return None
+
+    inicio_bloqueo = descripcion.index(bloqueo)
+    inicio_alternativa = descripcion.index(sin_alternativa)
+    inicio = min(inicio_bloqueo, inicio_alternativa)
+    fin = max(inicio_bloqueo + len(bloqueo), inicio_alternativa + len(sin_alternativa))
+    return Sugerencia(
+        Severidad.ALTA,
+        "bloqueo de acceso generalizado sin alternativa",
+        descripcion[inicio:fin],
+    )
+
+
 def sugerir_severidad(reporte: Reporte) -> Sugerencia | None:
     """Aplicar las reglas locales y devolver una cita literal o abstenerse."""
     frases = [
@@ -101,6 +183,12 @@ def sugerir_severidad(reporte: Reporte) -> Sugerencia | None:
     for frase, normalizada in frases:
         if _senales_afirmadas(_EXPOSICION, normalizada):
             return Sugerencia(Severidad.ALTA, "exposición de datos", frase)
+
+    es_acceso = _es_contexto_de_acceso(reporte)
+    if es_acceso:
+        sugerencia_acceso = _sugerir_acceso(reporte.descripcion, frases)
+        if sugerencia_acceso is not None:
+            return sugerencia_acceso
 
     operacion = _normalizar(reporte.operacion)
     contexto = (
@@ -120,6 +208,8 @@ def sugerir_severidad(reporte: Reporte) -> Sugerencia | None:
         operaciones.add(contexto)
     for frase, normalizada in frases:
         for alternativa in _senales_afirmadas(_ALTERNATIVA, normalizada):
+            if es_acceso and not operaciones:
+                continue
             familia = _familia_operacion(
                 alternativa["accion"] + " " + (alternativa["objeto"] or "")
             )

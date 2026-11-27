@@ -204,3 +204,10 @@ Fecha de las entradas: 2026-11-22. Herramienta: Codex y agentes auxiliares. Base
 - **Observación.** Al abrir `interfaz.py` directamente y registrar un reporte, SQLite devolvió `unable to open database file`. El arranque usaba una ruta relativa al directorio de trabajo.
 - **Decisión.** La interfaz y el acceso directo usan por defecto una base en el perfil local de Windows. La ventana muestra la ruta completa. La opción `--bd` permite indicar otra base.
 - **Verificación.** La prueba reprodujo el error antes del cambio. Con la corrección se guardó y se consultó el mismo reporte usando dos directorios de trabajo distintos. También se verificaron la ruta personalizada y el aviso ante una carpeta bloqueada. Las pruebas simularon la ventana y usaron SQLite real en una carpeta temporal.
+
+## Integrador · Chatbot y prioridad automática
+
+- **Solicitud.** Orientar ante «No pude recuperar la contraseña», permitir completar el mismo reporte y aplicar la prioridad cuando el texto aporte evidencia. Dejar el ajuste de soporte como opcional.
+- **Propuesta descartada.** En una prueba local con datos ficticios, el modelo generó una pregunta que pedía nombre de usuario o correo cuando se le permitió redactar preguntas libremente.
+- **Ajuste aceptado.** El modelo elige hasta tres preguntas de un catálogo sobre impacto, alcance y alternativas. Las reglas verifican qué severidad sustenta el texto y muestran una frase literal. La interfaz deja disponibles las preguntas de respaldo cuando el modelo falla o falta. Una prueba de consulta e inventario detectó preguntas fuera de tema sobre inicio de sesión. Se separaron los catálogos por tipo de incidente.
+- **Verificación.** El modelo local seleccionó inicialmente acceso, alcance y alternativa para el ejemplo sintético. La prueba de SQLite añade la respuesta al mismo identificador, reabre la base y comprueba que la prioridad se aplica automáticamente con datos suficientes. La prueba de integración usó el modelo real, SQLite temporal y los controles de la ventana simulados. Se preservan los ajustes previos de soporte.
