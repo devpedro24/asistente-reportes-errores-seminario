@@ -1,6 +1,6 @@
 # Reglas del proyecto
 
-- Incremento HU-01: registro de reportes de Semana 5 y revisión de Semana 6. No ampliar a otras historias.
+- Alcance funcional del integrador: registro HU-01, sugerencia HU-05, evidencia HU-06 y corrección humana HU-08.
 - Python 3.11 o posterior; pruebas con pytest.
 - Implementación solo con librería estándar y SQLite local; ver docs/ADR-001-registro-local.md.
 - Nombres, docstrings y mensajes del dominio en español. Tipos explícitos en funciones públicas.

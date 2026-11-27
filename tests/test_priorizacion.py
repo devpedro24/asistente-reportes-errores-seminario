@@ -1,6 +1,7 @@
 """Contratos HU-05, HU-06 y lote sintético de referencia RNF-01."""
 
 from datetime import date
+from time import perf_counter
 
 import pytest
 
@@ -90,4 +91,61 @@ def test_lote_sintetico_rnf01() -> None:
             assert resultado.frase in descripcion
             assert resultado.regla
 
+    print(f"RNF-01: {aciertos}/15 coincidencias")
     assert aciertos >= 12, f"Solo acertó {aciertos} de 15 reportes de referencia"
+
+
+def test_el_bloqueo_generico_requiere_una_operacion_esencial_identificada() -> None:
+    frase = "No funciona"
+    assert sugerir_severidad(reporte(frase, "pedidos")) is None
+    assert sugerir_severidad(reporte(frase, "pago")) == Sugerencia(
+        Severidad.ALTA, "operación esencial bloqueada", frase
+    )
+
+
+def test_fallar_en_la_pantalla_de_pago_no_prueba_que_pagar_este_bloqueado() -> None:
+    frase = "No se puede ampliar el texto en la pantalla de pago."
+    assert sugerir_severidad(reporte(frase, "pago")) is None
+
+
+@pytest.mark.parametrize(
+    "segunda_frase",
+    [
+        "Se puede completar el perfil por web.",
+        "Se puede pagar por otro canal.",
+    ],
+)
+def test_una_alternativa_para_otra_operacion_no_reduce_la_severidad(
+    segunda_frase: str,
+) -> None:
+    bloqueo = "No se puede confirmar ningún pedido."
+    incidente = reporte(f"{bloqueo} {segunda_frase}", "confirmación")
+    assert sugerir_severidad(incidente) == Sugerencia(
+        Severidad.ALTA, "operación esencial bloqueada", bloqueo
+    )
+
+
+def test_ignora_una_afirmacion_de_bloqueo_que_el_reporte_niega() -> None:
+    visual = "Solo es un problema visual."
+    incidente = reporte(f"No es cierto que el pago falla. {visual}", "pago")
+    assert sugerir_severidad(incidente) == Sugerencia(
+        Severidad.BAJA, "impacto solo visual", visual
+    )
+
+
+def test_responde_dentro_del_limite_rnf03() -> None:
+    frase = "No se puede confirmar ningún pedido."
+    relleno = "Detalle " * (500 - len(frase.split()))
+    incidente = reporte(frase + " " + relleno, "confirmación")
+    assert len(incidente.descripcion.split()) == 500
+
+    duraciones = []
+    for _ in range(15):
+        inicio = perf_counter()
+        resultado = sugerir_severidad(incidente)
+        duraciones.append(perf_counter() - inicio)
+        assert resultado == Sugerencia(
+            Severidad.ALTA, "operación esencial bloqueada", frase
+        )
+    print(f"RNF-03: 15 mediciones, máximo {max(duraciones):.6f} segundos")
+    assert max(duraciones) <= 5
