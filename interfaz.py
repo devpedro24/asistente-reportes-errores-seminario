@@ -2,6 +2,7 @@
 
 import argparse
 from datetime import date
+import os
 from pathlib import Path
 import sqlite3
 import tkinter as tk
@@ -389,15 +390,33 @@ class VentanaReportes(ttk.Frame):
 def main(argumentos: list[str] | None = None) -> None:
     """Abrir la ventana solo cuando se inicia explícitamente este archivo."""
     parser = argparse.ArgumentParser(description="Ventana del asistente de reportes")
-    parser.add_argument("--bd", type=Path, default=Path("reportes.sqlite3"))
+    parser.add_argument("--bd", type=Path, help="Ruta del archivo SQLite")
     opciones = parser.parse_args(argumentos)
     ventana = tk.Tk()
     ventana.title("Asistente de reportes de errores")
+    if opciones.bd is None:
+        carpeta_perfil = "AppData/Local" if os.name == "nt" else ".local/share"
+        perfil_local = Path(
+            os.environ.get("LOCALAPPDATA") or Path.home() / carpeta_perfil
+        )
+        ruta_bd = perfil_local.absolute() / "AsistenteReportes" / "reportes.sqlite3"
+        try:
+            ruta_bd.parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            messagebox.showerror(
+                "Error de almacenamiento",
+                f"No se pudo preparar la carpeta de reportes.\n\n{ruta_bd.parent}",
+                parent=ventana,
+            )
+            ventana.destroy()
+            return
+    else:
+        ruta_bd = opciones.bd.expanduser().absolute()
     ventana.geometry("1120x780")
     ventana.minsize(980, 680)
     ventana.columnconfigure(0, weight=1)
     ventana.rowconfigure(0, weight=1)
-    VentanaReportes(ventana, opciones.bd)
+    VentanaReportes(ventana, ruta_bd)
     ventana.mainloop()
 
 

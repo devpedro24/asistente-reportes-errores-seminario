@@ -105,13 +105,13 @@ La carpeta de una ruta personalizada debe existir. La biblioteca también se pue
 
 ### Interfaz gráfica en Windows
 
-En la carpeta **SEMINARIO**, haz doble clic en **Abrir el integrador**. El acceso directo usa el Python del proyecto y guarda los reportes en `reportes_integrador.sqlite3`, junto a las demás carpetas del seminario.
+En la carpeta **SEMINARIO**, haz doble clic en **Abrir el integrador**. El acceso directo usa el Python del proyecto. También puedes abrir `interfaz.py` con Python. Ambos usan `%LOCALAPPDATA%\AsistenteReportes\reportes.sqlite3` y muestran su ruta al pie de la ventana.
 
 1. Llena la descripción, la fecha y la operación, o pulsa **Cargar ejemplo** para usar datos ficticios.
 2. Pulsa **Registrar**. A la derecha verás el identificador, la severidad sugerida, la regla y su frase de evidencia.
 3. Elige la severidad que revisó soporte, escribe el motivo y guarda la corrección. Para recuperar un reporte de otra sesión, escribe su identificador y pulsa **Consultar**.
 
-Si trabajas desde otra copia del proyecto, el punto de entrada gráfico es `interfaz.py`. Acepta `--bd` para usar un archivo SQLite existente o crear uno en la primera alta.
+Si quieres usar otra base, ejecuta `interfaz.py` con `--bd` y la ruta del archivo SQLite. La carpeta de esa ruta debe existir.
 
 ### Flujo del proyecto integrador
 

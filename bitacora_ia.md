@@ -198,3 +198,9 @@ Fecha de las entradas: 2026-11-22. Herramienta: Codex y agentes auxiliares. Base
 - **Solicitud.** Permitir que el flujo se pruebe desde una ventana con formularios y un acceso directo local.
 - **Decisión.** Usar Tkinter y mantener el almacenamiento, las reglas y la revisión de soporte en el paquete existente. El formulario conserva el reporte consultado para impedir una corrección accidental al cambiar el identificador.
 - **Verificación.** Se comprobó el controlador con SQLite temporal, incluidos el registro, la consulta, el cambio persistido, las fechas inválidas y los reportes sin evidencia. La apertura de la ventana corresponde al primer uso de Pedro.
+
+### Corrección de la ruta de SQLite
+
+- **Observación.** Al abrir `interfaz.py` directamente y registrar un reporte, SQLite devolvió `unable to open database file`. El arranque usaba una ruta relativa al directorio de trabajo.
+- **Decisión.** La interfaz y el acceso directo usan por defecto una base en el perfil local de Windows. La ventana muestra la ruta completa. La opción `--bd` permite indicar otra base.
+- **Verificación.** La prueba reprodujo el error antes del cambio. Con la corrección se guardó y se consultó el mismo reporte usando dos directorios de trabajo distintos. También se verificaron la ruta personalizada y el aviso ante una carpeta bloqueada. Las pruebas simularon la ventana y usaron SQLite real en una carpeta temporal.
