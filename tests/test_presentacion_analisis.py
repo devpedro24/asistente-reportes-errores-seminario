@@ -71,3 +71,22 @@ def test_abrir_desde_bandeja_lleva_el_reporte_a_la_pestana_de_analisis() -> None
     vista._pestanas.select.assert_called_once_with(vista._panel_analisis)
     vista.identificador.set.assert_called_once_with("REP-007")
     vista._consultar.assert_called_once_with()
+
+
+def test_facturacion_muestra_medida_temporal_separada_del_escalamiento(
+    tmp_path: Path,
+) -> None:
+    texto = (
+        "El sistema de facturación no permite registrar nuevas ventas y muestra un "
+        "error al guardar. Esto afecta a tres empleados, quienes no pueden completar "
+        "las transacciones con los clientes."
+    )
+
+    resultado = _resultado_visible(tmp_path / "reportes.sqlite3", texto)
+
+    assert resultado.index("Siguiente paso") < resultado.index("Mientras se revisa")
+    assert resultado.index("Mientras se revisa") < resultado.index("Por confirmar")
+    medidas = resultado.split("Mientras se revisa", 1)[1].split("Por confirmar", 1)[0]
+    assert "autoriza" in medidas.casefold()
+    assert "pendiente" in medidas.casefold()
+    assert "venta" in medidas.casefold()
