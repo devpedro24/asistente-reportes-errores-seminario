@@ -6,7 +6,7 @@ Repositorio: https://github.com/devpedro24/asistente-reportes-errores-seminario
 
 ## 1. Qué es
 
-Proyecto pequeño del Seminario de Inteligencia Artificial Aplicada al Ciclo de Vida del Software. El primer incremento registra y conserva reportes de errores en SQLite local. En la Semana 6 se revisó su calidad y seguridad; todavía no clasifica severidad ni conecta con servicios de IA. La IA se utilizó como asistente de desarrollo y revisión.
+Proyecto pequeño del Seminario de Inteligencia Artificial Aplicada al Ciclo de Vida del Software. Registra reportes en SQLite, sugiere una severidad con una frase del propio reporte y conserva la corrección de soporte junto a la sugerencia original. El clasificador aplica reglas locales reproducibles. La IA se utilizó como asistente de desarrollo y revisión.
 
 ### Funcionalidad de la semana 5 y cierre de la semana 6
 
@@ -103,6 +103,23 @@ En una base nueva muestra REP-001, los datos guardados y `Registro vacío rechaz
 
 La carpeta de una ruta personalizada debe existir. La biblioteca también se puede llamar con la firma de la sección 1. No hay un servidor web que iniciar.
 
+### Flujo del proyecto integrador
+
+Desde la raíz del proyecto, usa un archivo SQLite nuevo para reproducir el ejemplo con `REP-001`:
+
+```powershell
+$python = '.\.venv\Scripts\python.exe'
+$base = Join-Path $env:TEMP ('priorizacion-' + [guid]::NewGuid() + '.sqlite3')
+& $python -X utf8 -m reportes --bd $base registrar --descripcion 'No se puede pagar en la aplicación, pero se puede completar el pedido por teléfono' --fecha 2026-11-27 --operacion pago
+& $python -X utf8 -m reportes --bd $base evaluar REP-001
+& $python -X utf8 -m reportes --bd $base corregir REP-001 --severidad Alta --motivo 'La alternativa telefónica dejó de estar disponible'
+& $python -X utf8 -m reportes --bd $base evaluar REP-001
+```
+
+Primero se obtiene **Media** con la frase y la regla que sustentan la alternativa. Después se observa **Alta** como severidad vigente, junto con la sugerencia original y el motivo. Los reportes sin evidencia suficiente quedan pendientes de revisión. Se exige un motivo para corregir una sugerencia. Las bases existentes de HU-01 son compatibles y la tabla de revisiones se crea al guardar la primera corrección.
+
+El alcance del flujo local cubre HU-01, HU-05, HU-06 y HU-08. La clasificación usa reglas en español y puede abstenerse ante frases ambiguas. El chatbot externo propuesto en Semana 2 queda como una alternativa de diseño pendiente de evaluación.
+
 ## 5. Pruebas y revisión
 
 Ejecuta desde la raíz:
@@ -147,6 +164,16 @@ Resultado local: **49 casos aprobados**. El [registro de pruebas](registro_prueb
 
 **Entrega de Semana 7.** En Q10 se pega el enlace al repositorio actualizado. El repositorio debe incluir `tests/`, el registro y la bitácora con las entradas de esta semana.
 
+### Pipeline local y GitHub Actions
+
+Con las herramientas de desarrollo instaladas, ejecuta:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/verificar.py
+```
+
+El mismo comando comprueba las dependencias, ejecuta Ruff y pytest, mide la cobertura del paquete `reportes` incluyendo los procesos de consola, y ejecuta `pip-audit`. Los resultados quedan en `artifacts/`. El workflow de `.github/workflows/verificacion.yml` instala las dependencias fijadas y llama al mismo script.
+
 ## 6. Estructura
 
 ```text
@@ -180,4 +207,4 @@ Autor: **Pedro José Ortiz Méndez**. Seminario de Inteligencia Artificial Aplic
 
 Licencia: todos los derechos reservados; no se ha añadido una licencia de código abierto. La publicación permite la revisión académica del repositorio.
 
-Entrega de Semana 6: pegar en Q10 **https://github.com/devpedro24/asistente-reportes-errores-seminario**. El repositorio público incluye código, pruebas, README, `revision_seguridad.md`, bitácora y el historial de commits. La rama del agente y su integración permiten revisar el trabajo supervisado. El primer incremento de HU-01 queda revisado; HU-05 sigue como trabajo posterior sujeto a confirmar sus reglas.
+Entrega de Semana 6: pegar en Q10 **https://github.com/devpedro24/asistente-reportes-errores-seminario**. El repositorio público incluye código, pruebas, README, `revision_seguridad.md`, bitácora y el historial de commits. La rama del agente y su integración permiten revisar el trabajo supervisado. Este enlace y el resultado corresponden al cierre de Semana 6. El flujo local del integrador se describe en la sección 4.

@@ -184,3 +184,11 @@ Fecha de las entradas: 2026-11-22. Herramienta: Codex y agentes auxiliares. Base
 - **Respuesta de la IA.** Identificó que D6 describía los defectos simultáneos sin una prueba que comprobara el estado del archivo. Propuso comprobar el rechazo de una entrada con fecha nula y descripción vacía y la conservación exacta del reporte anterior.
 - **Decisión y razón.** Se agregó A11. Se conservaron la regla de rechazo y los dos tipos de excepción previstos en el contrato. La prueba acepta cualquiera de esas clases exactas porque el contrato deja abierta la precedencia entre los defectos concurrentes. El registro ahora documenta las tres preguntas de la rúbrica por caso.
 - **Verificación.** Se introdujo M4 antes de agregar A11. Las 48 pruebas anteriores pasaron y el defecto quedó expuesto como hueco de cobertura. Se restauró el código, se agregó A11 y se aplicó M4 de nuevo. A11 falló porque el código aceptó un alta inválida. Después de restaurar, las 49 pruebas pasaron. También se reejecutaron M1, M2 y M3. [Evidencia de las ejecuciones](evidencias/semana7/mutaciones.txt).
+
+
+## Integrador · Flujo de priorización
+
+- **Solicitud.** Cerrar los casos Must de sugerencia, evidencia y corrección humana y verificar el flujo con pruebas y pipeline local.
+- **Propuesta y decisión.** Se implementó un clasificador determinista con criterios de la propuesta y de HU-05/HU-06. Soporte puede corregir la severidad con motivo obligatorio. Se conservan la frase original, la regla y la sugerencia por separado de la decisión humana.
+- **Revisión.** Una primera regla confundía la pantalla de pago con un bloqueo para pagar y aceptaba una vía alternativa de otra operación. Los casos fallaron en pytest. Se restringió el bloqueo a la acción afectada, se verificó que la alternativa permita completar el pedido o la misma operación y se descartaron afirmaciones que el reporte niega explícitamente.
+- **Verificación.** Las pruebas usan casos sintéticos y una base temporal de SQLite. El comando compartido del pipeline registra cobertura, linter y auditoría de dependencias bajo `artifacts/`. La ejecución local obtuvo 82 pruebas aprobadas y 97 % de cobertura de líneas. El lote sintético de referencia obtuvo 15 aciertos de 15.
