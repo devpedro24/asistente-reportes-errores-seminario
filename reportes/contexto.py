@@ -22,7 +22,7 @@ _ACCION = re.compile(
     re.IGNORECASE,
 )
 _FIN_OPERACION = re.compile(
-    r"\s+(?:debido a|porque|pero|aunque|desde hace|(?:me )?sale|"
+    r"\s+(?:(?:y|e)\s+)?(?:debido a|porque|pero|aunque|desde hace|(?:me )?sale|"
     r"aparece|muestra|falla|se bloquea)\b",
     re.IGNORECASE,
 )
@@ -59,28 +59,36 @@ _FALLO = re.compile(
 _ALTERNATIVA = re.compile(
     r"\b(?:pued[oe]n?|podemos|pud[eo]|pudieron|se logro|es posible)\s+"
     r"(?:aun\s+|todavia\s+)?"
-    r"(?:seguir|continuar|hacer|terminar|completar|realizar|gestionar|trabajar)\b"
+    r"(?:seguir|continuar|hacer|terminar|completar|realizar|gestionar|registrar|trabajar)\b"
     r"[^.!?;]*(?:parcialmente|manualmente|"
     r"\b(?:desde|por|mediante|en|usando|con) (?:un |una |el |la )?"
     r"(?:computador\w*|equipo alternativo|otra (?:via|manera|forma|herramienta)|"
-    r"otro (?:medio|canal|dispositivo|equipo)|"
+    r"otro (?:medio|canal|dispositivo|equipo|puesto|sistema)|"
     r"telefono|correo|web|navegador|planilla|hoja de calculo))\b"
 )
 _DUDA = re.compile(
     r"\b(?:quiz(?:a|as)|tal vez|probablemente|posiblemente|si llega a|"
+    r"en caso de que|si (?:dos|tres|varias|varios|todos|todas|nadie|el equipo)|"
     r"si (?:le[s]? |se )?(?:asignan|otorgan|permiten|autorizan|aprueban)|"
     r"(?:aunque|pero) (?:ya |ahora )?no(?:[.!?;]|$))"
 )
 _NO_HAY_VIA = re.compile(
     r"\bno (?:hay|existe|tenemos|tienen) (?:ninguna )?"
     r"(?:alternativa|otra (?:forma|via|manera|opcion))"
-    r"(?:\s+(?:de|para) (?:continuar|trabajar|completar (?:la tarea|el trabajo)|"
-    r"operar|realizar la tarea)\b|\s*[.!?;]?$)"
+    r"(?:\s+(?:de|para) (?:continuar|trabajar|operar|realizar la tarea|"
+    r"completar (?:la tarea|el trabajo|las transacciones)|"
+    r"registrar (?:las |nuevas )?ventas)\b|\s*[.!?;]?$)"
+)
+_GRUPO_AFECTADO = (
+    r"(?:dos|tres|cuatro|cinco|[2-9][0-9]*|1[0-9]+|varios|varias|todas las|todos los)"
+    r"\s+(?:empleados?|empleadas?|personas?|usuarios?|usuarias?|operadores?)"
 )
 _BLOQUEO_GENERAL = re.compile(
-    r"\b(?:nadie (?:puede|logra)|(?:el equipo entero|todo el (?:equipo|personal)|"
-    r"(?:varias|todas las) personas|todos los usuarios) no (?:puede[n]?|logra[n]?))"
-    r"\s+(?:trabajar|operar|continuar|hacer|completar|terminar|realizar|emitir)\b"
+    rf"\b(?:nadie (?:puede|logra)|(?:(?:el equipo entero|todo el (?:equipo|personal))|"
+    rf"(?P<grupo>{_GRUPO_AFECTADO}))(?:(?:,?\s+quienes|\s+que))?"
+    r"\s+(?:ya )?no (?:pueden?|logran?))"
+    r"\s+(?:trabajar|operar|continuar|hacer|completar|terminar|realizar|emitir|"
+    r"registrar|atender|procesar)\b"
 )
 _ALCANCE = re.compile(
     r"\b(?:(?:afecta(?: directamente)? a )?(?:un(?:a)?|solo un(?:a)?|dos|tres|"

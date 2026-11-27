@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 from tkinter.scrolledtext import ScrolledText
 
+from bandeja_interfaz import BandejaReportes
 from reportes.chatbot import analizar_chatbot
 from reportes.contexto import OPERACION_PENDIENTE, AnalisisContextual
 from reportes.flujo import Evaluacion
@@ -31,7 +32,7 @@ class VentanaReportes(ttk.Frame):
         self._consulta_chatbot: Future[AnalisisContextual | None] | None = None
         self.aviso_analisis = tk.StringVar()
         self.identificador = tk.StringVar()
-        self.severidad = tk.StringVar(value=Severidad.ALTA.value)
+        self.severidad = tk.StringVar()
         self.estado = tk.StringVar(
             value="Registra un reporte o consulta uno existente."
         )
@@ -45,14 +46,22 @@ class VentanaReportes(ttk.Frame):
         self.rowconfigure(1, weight=1)
         self._crear_cabecera()
 
-        contenido = ttk.Frame(self)
-        contenido.grid(row=1, column=0, sticky="nsew", pady=(18, 12))
-        contenido.columnconfigure(0, weight=2, minsize=340)
-        contenido.columnconfigure(1, weight=3, minsize=520)
-        contenido.rowconfigure(0, weight=1)
-        self._crear_registro(contenido)
-        self._crear_revision(contenido)
+        self._pestanas = ttk.Notebook(self)
+        self._pestanas.grid(row=1, column=0, sticky="nsew", pady=(18, 12))
+        self._panel_analisis = ttk.Frame(self._pestanas, padding=10)
+        self._panel_analisis.columnconfigure(0, weight=2, minsize=320)
+        self._panel_analisis.columnconfigure(1, weight=3, minsize=510)
+        self._panel_analisis.rowconfigure(0, weight=1)
+        self._crear_registro(self._panel_analisis)
+        self._crear_revision(self._panel_analisis)
         self._limpiar_resultado()
+
+        self._bandeja = BandejaReportes(
+            self._pestanas, ruta_bd, self._abrir_desde_bandeja
+        )
+        self._pestanas.add(self._panel_analisis, text="Registrar y analizar")
+        self._pestanas.add(self._bandeja, text="Todos los reportes")
+        self._pestanas.bind("<<NotebookTabChanged>>", self._refrescar_bandeja)
 
         ttk.Separator(self).grid(row=2, column=0, sticky="ew", pady=(0, 8))
         ttk.Label(self, textvariable=self.estado, wraplength=1000).grid(
@@ -258,14 +267,14 @@ class VentanaReportes(ttk.Frame):
         self.resultado.insert(
             "1.0",
             "Escribe un identificador y pulsa Consultar.\n\n"
-            "Aquí verás la prioridad o las preguntas para completar el caso.",
+            "Aquí verás el impacto, la prioridad y el siguiente paso del reporte.",
         )
         self.resultado.yview_moveto(0)
         self.resultado.configure(state="disabled")
         self.motivo.configure(state="normal")
         self.motivo.delete("1.0", "end")
         self.motivo.configure(state="disabled")
-        self.severidad.set(Severidad.ALTA.value)
+        self.severidad.set("")
 
     def _mostrar_evaluacion(
         self, evaluacion: Evaluacion, *, consultar_modelo: bool = True
@@ -287,40 +296,47 @@ class VentanaReportes(ttk.Frame):
         sugerencia = evaluacion.sugerencia
         decision = evaluacion.decision
         vigente = evaluacion.severidad_vigente
-        if sugerencia is None:
-            orientacion = orientar_reporte(reporte)
-            self.resultado.insert("end", "Prioridad por aclarar\n", "seccion")
-            observacion = evaluacion.impacto or orientacion.observacion
-            self.resultado.insert("end", f"{observacion}\n")
-            if orientacion.preguntas:
-                self.resultado.insert("end", "\nQué falta saber\n", "seccion")
-                for pregunta in orientacion.preguntas:
-                    self.resultado.insert("end", f"• {pregunta}\n")
-        else:
-            titulo = (
-                "Prioridad automática" if decision is None else "Prioridad ajustada"
+        orientacion = orientar_reporte(
+            reporte,
+            AnalisisContextual(operacion, sugerencia, evaluacion.impacto),
+            prioridad_vigente=vigente,
+        )
+        if vigente is not None:
+            titulo = "Prioridad ajustada" if decision else "Prioridad automática"
+            prioridad = f"{titulo} · {vigente.value}"
+        elif orientacion.prioridad_provisional is not None:
+            prioridad = (
+                f"Prioridad provisional · {orientacion.prioridad_provisional.value}"
             )
-            self.resultado.insert("end", f"{titulo} · {vigente.value}\n", "seccion")
-            if evaluacion.impacto and evaluacion.impacto != sugerencia.frase:
-                self.resultado.insert("end", f"{evaluacion.impacto}\n")
+        else:
+            prioridad = "Prioridad por aclarar"
+        self.resultado.insert("end", f"{prioridad}\n", "seccion")
+        observacion_es_cita = orientacion.observacion == orientacion.evidencia
+        if observacion_es_cita:
+            self.resultado.insert("end", "\nEvidencia del reporte\n", "seccion")
+        self.resultado.insert("end", f"{orientacion.observacion}\n")
+        if decision is not None and sugerencia is not None:
             self.resultado.insert(
                 "end",
-                f"Fundamento ({evaluacion.origen}): {sugerencia.regla}\n"
-                f"Evidencia: {sugerencia.frase}\n",
+                f"Prioridad original: {sugerencia.severidad.value}\n"
+                f"Motivo del ajuste: {decision.motivo}\n",
             )
-            if decision is not None:
-                self.resultado.insert(
-                    "end",
-                    f"Prioridad automática original: {sugerencia.severidad.value}\n"
-                    f"Motivo del ajuste: {decision.motivo}\n",
-                )
+        if orientacion.siguiente_paso:
+            self.resultado.insert("end", "\nSiguiente paso\n", "seccion")
+            self.resultado.insert("end", f"{orientacion.siguiente_paso}\n")
+        if orientacion.preguntas:
+            self.resultado.insert("end", "\nPor confirmar\n", "seccion")
+            for pregunta in orientacion.preguntas:
+                self.resultado.insert("end", f"• {pregunta}\n")
+        if orientacion.evidencia and not observacion_es_cita:
+            self.resultado.insert("end", "\nEvidencia del reporte\n", "seccion")
+            self.resultado.insert("end", f"«{orientacion.evidencia}»\n")
         self.resultado.insert("end", "\nDescripción registrada\n", "seccion")
         self.resultado.insert("end", reporte.descripcion)
         self.resultado.configure(state="disabled")
         self.resultado.yview_moveto(0)
         self._habilitar_correccion(sugerencia is not None)
-        if vigente is not None:
-            self.severidad.set(vigente.value)
+        self.severidad.set(vigente.value if vigente is not None else "")
         self.motivo.configure(state="normal")
         self.motivo.delete("1.0", "end")
         if decision is not None:
@@ -379,6 +395,16 @@ class VentanaReportes(ttk.Frame):
             self.severidad.set(severidad)
             self.motivo.delete("1.0", "end")
             self.motivo.insert("1.0", motivo)
+        self._refrescar_bandeja()
+
+    def _refrescar_bandeja(self, _evento: tk.Event | None = None) -> None:
+        if self._pestanas.select() == str(self._bandeja):
+            self._bandeja.actualizar()
+
+    def _abrir_desde_bandeja(self, identificador: str) -> None:
+        self._pestanas.select(self._panel_analisis)
+        self.identificador.set(identificador)
+        self._consultar()
 
     def _cerrar(self) -> None:
         self._cancelar_analisis()
@@ -461,6 +487,7 @@ class VentanaReportes(ttk.Frame):
         self.descripcion.focus_set()
 
     def _enfocar_consulta(self, _evento: tk.Event) -> str:
+        self._pestanas.select(self._panel_analisis)
         self.entrada_identificador.focus_set()
         self.entrada_identificador.selection_range(0, "end")
         return "break"

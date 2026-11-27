@@ -281,6 +281,24 @@ def evaluar_reporte(ruta_bd: str | Path, identificador: str) -> Evaluacion:
     return evaluacion
 
 
+def listar_evaluaciones(ruta_bd: str | Path) -> list[Evaluacion]:
+    """Consultar los reportes guardados en una sola instantánea de lectura."""
+    try:
+        conexion = _abrir_base_existente(ruta_bd, "ro")
+    except LookupError:
+        return []
+
+    try:
+        with conexion:
+            conexion.execute("BEGIN")
+            if not _existe_tabla(conexion, "reportes"):
+                return []
+            numeros = conexion.execute("SELECT id FROM reportes")
+            return [_leer_evaluacion(conexion, numero) for (numero,) in numeros]
+    finally:
+        conexion.close()
+
+
 def ampliar_reporte(
     ruta_bd: str | Path, identificador: str, detalle: str
 ) -> Evaluacion:

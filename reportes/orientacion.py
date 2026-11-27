@@ -3,8 +3,15 @@
 from dataclasses import dataclass
 import re
 
-from .contexto import OPERACION_PENDIENTE, _buscar_hechos, analizar_contexto
-from .priorizacion import _es_contexto_de_acceso, _normalizar
+from .contexto import (
+    OPERACION_PENDIENTE,
+    AnalisisContextual,
+    _BLOQUEO_GENERAL,
+    _buscar_hechos,
+    _cita,
+    analizar_contexto,
+)
+from .priorizacion import Severidad, _es_contexto_de_acceso, _normalizar
 from .registro import Reporte
 
 
@@ -13,7 +20,8 @@ _ACCESO_BLOQUEADO = re.compile(
     r"(?:iniciar sesion|entrar|acceder)\b"
 )
 _ACCESO_ALTERNATIVO = re.compile(
-    r"\b(?:puedo|puede[n]?|pude|podemos) (?:entrar|acceder|iniciar sesion)"
+    r"(?<!no )(?<!tampoco )\b(?:puedo|puede[n]?|pude|podemos) "
+    r"(?:entrar|acceder|iniciar sesion)"
     r" (?:por|desde|en|mediante)\b"
 )
 
@@ -24,16 +32,72 @@ class Orientacion:
 
     observacion: str
     preguntas: tuple[str, ...]
+    evidencia: str = ""
+    siguiente_paso: str = ""
+    prioridad_provisional: Severidad | None = None
 
 
-def orientar_reporte(reporte: Reporte) -> Orientacion:
-    """Proponer qué información agregar cuando todavía falta estimar el impacto."""
-    analisis = analizar_contexto(reporte)
-    if analisis.sugerencia is not None:
-        return Orientacion(analisis.impacto, ())
+_PASOS_POR_PRIORIDAD = {
+    Severidad.ALTA: (
+        "Escala el incidente a soporte con la operación bloqueada y el mensaje "
+        "de error que aparezca."
+    ),
+    Severidad.MEDIA: (
+        "Sigue por la vía disponible si está autorizada y comparte con soporte "
+        "qué parte del trabajo sigue afectada."
+    ),
+    Severidad.BAJA: (
+        "Documenta cómo reproducir la falla y adjunta una captura sin datos personales."
+    ),
+}
 
-    hechos = _buscar_hechos(reporte.descripcion)
+
+def orientar_reporte(
+    reporte: Reporte,
+    analisis: AnalisisContextual | None = None,
+    *,
+    prioridad_vigente: Severidad | None = None,
+) -> Orientacion:
+    """Presentar el impacto, el próximo paso y cualquier pregunta abierta."""
+    if analisis is None:
+        analisis = analizar_contexto(reporte)
     operacion = analisis.operacion
+    sugerencia = analisis.sugerencia
+    if sugerencia is not None:
+        return Orientacion(
+            analisis.impacto or sugerencia.frase,
+            (),
+            evidencia=sugerencia.frase,
+            siguiente_paso=_PASOS_POR_PRIORIDAD[
+                prioridad_vigente or sugerencia.severidad
+            ],
+        )
+
+    descripcion = reporte.descripcion
+    hechos = _buscar_hechos(descripcion)
+    evidencia = (
+        hechos.fallo[0].strip()
+        if hechos.fallo is not None
+        else descripcion[:180].strip()
+    )
+    if (
+        hechos.bloqueo_general is not None
+        and hechos.alternativa is None
+        and hechos.sin_alternativa is None
+    ):
+        bloqueo = hechos.bloqueo_general
+        detalle = _BLOQUEO_GENERAL.search(_normalizar(bloqueo[0]))
+        grupo = detalle["grupo"] if detalle is not None else None
+        return Orientacion(
+            f"La operación está bloqueada para {grupo or 'varias personas'}.",
+            ("¿Pueden completar las operaciones afectadas por otra vía?",),
+            evidencia=_cita(descripcion, hechos.fallo or bloqueo, bloqueo),
+            siguiente_paso=(
+                "Escala el bloqueo a soporte con el mensaje de error. Confirma si hay "
+                "un canal autorizado para continuar mientras se corrige la falla."
+            ),
+            prioridad_provisional=Severidad.ALTA,
+        )
     es_acceso = operacion in {
         "Recuperación de contraseña",
         "Recuperación de cuenta",
@@ -53,7 +117,14 @@ def orientar_reporte(reporte: Reporte) -> Orientacion:
             if operacion == "Recuperación de contraseña"
             else "El reporte describe un incidente relacionado con el acceso."
         )
-        return Orientacion(observacion, tuple(preguntas))
+        return Orientacion(
+            observacion,
+            tuple(preguntas),
+            evidencia=evidencia,
+            siguiente_paso=(
+                "Comparte con soporte el paso y el mensaje de error que aparezca."
+            ),
+        )
 
     if (
         hechos.alcance is not None
@@ -72,4 +143,12 @@ def orientar_reporte(reporte: Reporte) -> Orientacion:
         if operacion != OPERACION_PENDIENTE
         else "Falta identificar el impacto del incidente."
     )
-    return Orientacion(observacion, (pregunta,))
+    return Orientacion(
+        observacion,
+        (pregunta,),
+        evidencia=evidencia,
+        siguiente_paso=(
+            "Anota cuándo ocurrió y el mensaje de error que aparezca para "
+            "que soporte pueda reproducir la falla."
+        ),
+    )

@@ -108,9 +108,9 @@ La carpeta de una ruta personalizada debe existir. La biblioteca también se pue
 En la carpeta **SEMINARIO**, haz doble clic en **Abrir el integrador**. El acceso directo usa el Python del proyecto. También puedes abrir `interfaz.py` con Python. Ambos usan `%LOCALAPPDATA%\AsistenteReportes\reportes.sqlite3` y muestran su ruta al pie de la ventana.
 
 1. Escribe qué ocurrió en la descripción, o pulsa **Cargar ejemplo** para usar datos ficticios.
-2. Pulsa **Registrar y analizar**. Se completa la fecha actual y el asistente identifica la operación, el impacto y la prioridad que respalda el texto. El análisis aparece encima de la descripción registrada.
-3. Si la prioridad figura **Por aclarar**, usa **Añadir información** para completar el dato que haga falta. El asistente conserva el identificador y vuelve a evaluar el caso. Para abrir un reporte guardado, escribe su identificador y pulsa **Consultar**.
-4. Usa **Ajuste de soporte** cuando haga falta modificar la prioridad. El motivo es obligatorio para guardar ese cambio.
+2. Pulsa **Registrar y analizar**. La app completa la fecha y muestra la operación, el impacto y el siguiente paso. Si varias personas tienen una tarea bloqueada y falta confirmar una vía alternativa, presenta **Alta provisional** y señala qué debe confirmarse.
+3. Usa **Añadir información** para aclarar el impacto. El asistente conserva el identificador y vuelve a evaluar el caso. Usa **Ajuste de soporte** si necesitas modificar una prioridad ya confirmada por el análisis. Escribe el motivo del ajuste.
+4. En **Todos los reportes**, filtra por Alta, Media, Baja o Por aclarar y ordena de mayor a menor prioridad o a la inversa. Las prioridades provisionales aparecen marcadas. Selecciona un caso y pulsa **Abrir reporte** para ver su análisis.
 
 **IA local en Windows.** El programa identifica el impacto, el alcance y las alternativas descritas. Cuando necesita interpretar un caso menos claro, el modelo local complementa el análisis con evidencia literal de la descripción. Usa reportes ficticios y evita escribir credenciales o datos personales.
 
